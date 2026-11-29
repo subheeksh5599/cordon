@@ -5,7 +5,7 @@
 import { appendFileSync, mkdirSync } from "node:fs"
 import path from "node:path"
 import { encodeFunctionData, parseEther, toHex } from "viem"
-import { ABI, ACCOUNTS, BASE, UNI, LASNA, LINE, ROOT, pub, wallet, markets, deployments, sleep } from "./lib.mjs"
+import { ABI, ACCOUNTS, BASE, UNI, LASNA, LINE, ROOT, pub, wallet, markets, deployments, sleep, logsSince } from "./lib.mjs"
 
 const M = markets()
 const COLD = deployments()["5318007-configured"].coldWallet
@@ -21,12 +21,12 @@ const blockTsMs = async (chainId, n) => {
 }
 
 async function findDrain(originTx, fromBlock) {
-  const logs = await pub(LASNA.id).getLogs({ address: M.watcher, event: ABI.watcher[3], fromBlock, toBlock: "latest" })
+  const logs = await logsSince(LASNA.id, { address: M.watcher, event: ABI.watcher[3] }, fromBlock)
   return logs.find((l) => toHex(l.args.originTxHash, { size: 32 }) === originTx) ?? null
 }
 
 async function findCordoned(chainId, gate, originTx, fromBlock) {
-  const logs = await pub(chainId).getLogs({ address: gate, event: ABI.gate[3], fromBlock, toBlock: "latest" })
+  const logs = await logsSince(chainId, { address: gate, event: ABI.gate[3] }, fromBlock)
   return logs.find((l) => toHex(l.args.originTxHash, { size: 32 }) === originTx) ?? null
 }
 
