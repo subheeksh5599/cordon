@@ -36,7 +36,7 @@ const out = {
     guardedTried: raceOf("base-guarded").length + raceOf("uni-guarded").length,
     unguardedWon: raceOf("uni-unguarded").filter((x) => x.status === "success").length,
   },
-  note: "Block timestamps are whole seconds on every chain, so each delay is accurate to about one second.",
+  note: "Block timestamps are whole seconds and each chain keeps its own clock, so each delay is accurate to about one second; a react() can even show a timestamp before the drain's.",
 }
 writeFileSync(path.join(ROOT, "dashboard", "src", "data", "benchmark.json"), JSON.stringify(out, null, 2) + "\n")
 
@@ -45,7 +45,8 @@ const line = (k, d) => `| ${k} | ${d.n} | ${s(d.min)} | ${s(d.p50)} | ${s(d.p95)
 const md = `# Benchmark summary
 
 Generated from \`results/bench.jsonl\` (${rows.length} runs). Delays run from the drain's block timestamp on Base Sepolia to each
-step's block timestamp. Block timestamps are whole seconds, so every figure is accurate to about one second.
+step's block timestamp. Block timestamps are whole seconds and each chain keeps its own clock, so every figure is
+accurate to about one second, and the Lasna step can show up to a second *before* the drain.
 
 | Step | Runs | Min | p50 | p95 | Max |
 |---|---|---|---|---|---|
