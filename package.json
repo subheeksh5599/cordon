@@ -1,0 +1,11 @@
+{
+  "name": "cordon",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "npm --prefix dashboard install --no-audit --no-fund && npm --prefix dashboard run build && node scripts/build-static.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
