@@ -84,6 +84,17 @@ async function drain() {
     }
   }
 
+  // Hand back what the attacker borrowed on the unguarded market, so its WETH liquidity lasts the whole benchmark.
+  const won = race.find((x) => x.market === M.uniUnguarded.label && x.status === "success")
+  if (won) {
+    const w = wallet(UNI.id, "attacker")
+    const ap = await w.writeContract({ address: M.uniUnguarded.tokens.WETH, abi: ABI.weth, functionName: "approve", args: [M.uniUnguarded.pool, 2n ** 255n] })
+    await pub(UNI.id).waitForTransactionReceipt({ hash: ap })
+    const rp = await w.writeContract({ address: M.uniUnguarded.pool, abi: ABI.pool, functionName: "repay", args: [M.uniUnguarded.tokens.WETH, BORROW, 2n, ACCOUNTS.attacker.address] })
+    await pub(UNI.id).waitForTransactionReceipt({ hash: rp })
+    won.repaid = rp
+  }
+
   // Reset for the next run: the guardian lifts what was frozen.
   const lifts = []
   if (freezes.base?.frozen?.length) lifts.push(await lift(BASE.id, M.baseGuarded.gate, freezes.base.frozen))
