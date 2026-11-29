@@ -4,7 +4,8 @@
 
 ### When an exchange wallet starts getting drained, Cordon closes the lending escape route on every chain, in seconds.
 
-[![Stage](https://img.shields.io/badge/stage-built%2C%20testnet%20deploy%20pending-orange)](#live-status)
+[![Stage](https://img.shields.io/badge/status-live%20on%20Lasna%20%C2%B7%20Base%20Sepolia%20%C2%B7%20Unichain%20Sepolia-16a34a)](#live-status)
+[![CI](https://github.com/subheeksh5599/cordon/actions/workflows/ci.yml/badge.svg)](https://github.com/subheeksh5599/cordon/actions/workflows/ci.yml)
 [![Tests](https://img.shields.io/badge/forge%20tests-36%20passing-16a34a)](#attack--test)
 [![Contracts](https://img.shields.io/badge/contracts-Solidity%200.8.29-363636?logo=solidity)](docs/DESIGN.md)
 [![Network](https://img.shields.io/badge/reactive-Lasna%20%C2%B7%20Base%20Sepolia%20%C2%B7%20Unichain%20Sepolia-6b4fbb)](docs/DESIGN.md#chains-and-roles)
@@ -17,7 +18,7 @@
 
 </div>
 
-> **Status: contracts, tests, deploy scripts, benchmark harness, landing and dashboard are built. The full deployment has been rehearsed end to end on local forks of all three chains. Nothing is deployed on the live testnets yet, so no address, hash or latency figure is claimed until the Live status table links to it.**
+> **Status: live on Reactive Lasna, Base Sepolia and Unichain Sepolia. Every address is in [docs/DEPLOYMENTS.md](docs/DEPLOYMENTS.md), every run is in [`results/bench.jsonl`](results/bench.jsonl), and `node ops/verify.mjs` re-reads every quoted transaction with no keys.**
 
 Thieves who drain an exchange have a problem: most stolen dollars are stablecoins, and stablecoin issuers can freeze them. So the first thing a thief does is swap them into something nobody can freeze. A lending market is the fastest way to do that. Deposit the stolen stablecoins, borrow ETH, walk away. Cordon watches exchange hot wallets on every chain, spots a drain in about a second, and freezes new deposits and borrows on lending markets everywhere before the thief can get there. Repay, withdraw and liquidation stay open.
 
@@ -29,12 +30,14 @@ DRAIN SEEN  →  ONE REACTION  →  EVERY CHAIN FROZEN      (seconds, not hours)
 
 | Surface | Status | The evidence |
 |---|---|---|
-| Contracts and tests | Built | `forge test`: 36 passing, 17 of them against the unmodified lending code |
-| Deployment, all three chains | Rehearsed on local forks | [`ops/deploy.sh`](ops/deploy.sh) ran end to end against forks of Lasna, Base Sepolia and Unichain Sepolia; a forked `react()` on the real Lasna system contract requested both freezes, and both gates froze their markets |
-| Watcher contract (Lasna) | Not deployed | waiting on testnet funds |
-| Gates and markets (Base Sepolia, Unichain Sepolia) | Not deployed | waiting on testnet funds |
-| Benchmark (drains plus honest transfers) | Harness built, not run | [`ops/bench.mjs`](ops/bench.mjs) |
-| Landing and dashboard | Built | [`site/`](site), [`dashboard/`](dashboard); the dashboard reads every value from the chains and shows "not deployed" until then |
+| Contracts and tests | Built | `forge test`: 36 passing, 17 of them against the unmodified lending code; CI runs them on every push |
+| Watcher on Lasna | Live, verified | [`0x26cB…6F99`](https://lasna.reactscan.net/address/0x26cBdaE5d9C8ef01B5d91E79f4c86bd403e66F99), Sourcify exact match |
+| Gates on Base Sepolia and Unichain Sepolia | Live, verified | [docs/DEPLOYMENTS.md](docs/DEPLOYMENTS.md), Sourcify exact match |
+| Lending markets (2 guarded, 1 unguarded) | Live | unmodified open-source lending code, [docs/DEPLOYMENTS.md](docs/DEPLOYMENTS.md) |
+| Full loop: drain → `react()` → freezes on both chains → attacker's borrow reverts | Live | [experiments/live-checks.md](experiments/live-checks.md) |
+| One-hop follow | Live | [experiments/live-checks.md](experiments/live-checks.md#3-one-hop-follow) |
+| Benchmark (drains plus honest transfers) | Running | [`results/bench.jsonl`](results/bench.jsonl) |
+| Landing and dashboard | Built, reads the live contracts | [`site/`](site), [`dashboard/`](dashboard) |
 | Demo video | Not recorded | nothing yet |
 
 ## The 20-second pitch
