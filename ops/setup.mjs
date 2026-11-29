@@ -51,7 +51,9 @@ async function seedLender(chainId, m, weth) {
 }
 
 async function attackerCollateral(chainId, m, token, amount) {
-  await mintTo(chainId, token, A.attacker.address, amount)
+  // Mint unconditionally: two markets share these tokens, and a public RPC can serve the balance from before the
+  // previous market's supply landed.
+  await send(chainId, "deployer", { address: token, abi: ABI.erc20, functionName: "mint", args: [A.attacker.address, amount] })
   await send(chainId, "attacker", { address: token, abi: ABI.erc20, functionName: "approve", args: [m.pool, maxUint256] })
   await send(chainId, "attacker", { address: m.pool, abi: ABI.pool, functionName: "supply", args: [token, amount, A.attacker.address, 0] })
   log(`attacker collateral on ${m.label}`)
@@ -71,12 +73,21 @@ await mintTo(BASE.id, M.baseGuarded.tokens.tUSDT, A.hotwallet.address, 2_000_000
 
 if (!flag("--skip-liquidity")) {
   const weth = parseEther(process.env.SEED_WETH ?? "0.0005")
-  await seedLender(BASE.id, M.baseGuarded, weth)
-  await seedLender(UNI.id, M.uniGuarded, weth)
-  await seedLender(UNI.id, M.uniUnguarded, weth)
-  await attackerCollateral(BASE.id, M.baseGuarded, M.baseGuarded.tokens.tUSDC, 100_000n * 10n ** 6n)
-  await attackerCollateral(UNI.id, M.uniGuarded, M.uniGuarded.tokens.tUSDT, 100_000n * 10n ** 6n)
-  await attackerCollateral(UNI.id, M.uniUnguarded, M.uniUnguarded.tokens.tUSDT, 100_000n * 10n ** 6n)
+  // --from=<label> resumes a partly finished seeding at that market's step.
+  const steps = [
+    ["lender:base-guarded", () => seedLender(BASE.id, M.baseGuarded, weth)],
+    ["lender:uni-guarded", () => seedLender(UNI.id, M.uniGuarded, weth)],
+    ["lender:uni-unguarded", () => seedLender(UNI.id, M.uniUnguarded, weth)],
+    ["attacker:base-guarded", () => attackerCollateral(BASE.id, M.baseGuarded, M.baseGuarded.tokens.tUSDC, 100_000n * 10n ** 6n)],
+    ["attacker:uni-guarded", () => attackerCollateral(UNI.id, M.uniGuarded, M.uniGuarded.tokens.tUSDT, 100_000n * 10n ** 6n)],
+    ["attacker:uni-unguarded", () => attackerCollateral(UNI.id, M.uniUnguarded, M.uniUnguarded.tokens.tUSDT, 100_000n * 10n ** 6n)],
+  ]
+  const from = process.argv.find((a) => a.startsWith("--from="))?.slice(7)
+  let on = !from
+  for (const [k, f] of steps) {
+    if (k === from) on = true
+    if (on) await f()
+  }
 }
 
 const win = await pub(LASNA.id).readContract({ address: M.watcher, abi: ABI.watcher, functionName: "window" })
