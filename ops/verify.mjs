@@ -3,7 +3,10 @@
 import { readFileSync, existsSync } from "node:fs"
 import path from "node:path"
 import { createPublicClient, http } from "viem"
-import { ROOT } from "./lib.mjs"
+import { fileURLToPath } from "node:url"
+
+// Standalone on purpose: no .env, no keys, so anyone (and CI) can run it.
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 
 const RPC = { 5318007: "https://lasna-rpc.rnk.dev/", 84532: "https://sepolia.base.org", 1301: "https://sepolia.unichain.org" }
 const c = (id) => createPublicClient({ transport: http(RPC[id], { retryCount: 4 }) })
