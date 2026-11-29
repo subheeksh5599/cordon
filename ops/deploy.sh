@@ -48,9 +48,12 @@ fi
 
 LREACT=$(cast balance "$DEPLOYER" --rpc-url "$LASNA_RPC_URL")
 if [ "$LREACT" = "0" ] && [ ! -f "$D/5318007-watcher.json" ]; then
-  step "lREACT from the Base Sepolia faucet ($FAUCET_ETH ETH)"
-  cast send 0x2afaFD298b23b62760711756088F75B7409f5967 "request(address)" "$DEPLOYER" --value "${FAUCET_ETH}ether" \
-    --rpc-url "$BASE_SEPOLIA_RPC_URL" --private-key "$DEPLOYER_PRIVATE_KEY" >/dev/null
+  # The faucet takes Sepolia ETH on Ethereum Sepolia or Base Sepolia; use Ethereum Sepolia when SEPOLIA_RPC_URL is set.
+  if [ -n "${SEPOLIA_RPC_URL:-}" ]; then FAUCET=0x9b9BB25f1A81078C544C829c5EB7822d747Cf434; FRPC=$SEPOLIA_RPC_URL
+  else FAUCET=0x2afaFD298b23b62760711756088F75B7409f5967; FRPC=$BASE_SEPOLIA_RPC_URL; fi
+  step "lREACT from the faucet ($FAUCET_ETH ETH)"
+  cast send "$FAUCET" "request(address)" "$DEPLOYER" --value "${FAUCET_ETH}ether" \
+    --rpc-url "$FRPC" --private-key "$DEPLOYER_PRIVATE_KEY" >/dev/null
   for _ in $(seq 1 60); do
     LREACT=$(cast balance "$DEPLOYER" --rpc-url "$LASNA_RPC_URL"); [ "$LREACT" != "0" ] && break; sleep 5
   done
