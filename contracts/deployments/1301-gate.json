@@ -1,0 +1,9 @@
+{
+  "callbackProxy": "0x775c9B990ADe401060B78D0e98684eEf8d2466C1",
+  "chainId": 1301,
+  "gate": "0x9141A5c81f146cB3DDF73e53B3006dF57F30A00D",
+  "guardian": "0x309Cd188221a6E27605379018959df6D67C7d668",
+  "market": "deployments/1301-uni-guarded.json",
+  "originToken": "0x11132288d35D6306D2b6eCE735Ab4DE255586bf5",
+  "watcher": "0x26cBdaE5d9C8ef01B5d91E79f4c86bd403e66F99"
+}
