@@ -1,0 +1,9 @@
+{
+  "originChainId": 84532,
+  "hotWallet": "0x1f06cC372f9bFED003f77C48fe8D906DfFB05518",
+  "coldWallet": "0xa432f753B3Cfb5e8669d44db12049e97c6DF70Be",
+  "token": "0x11132288d35D6306D2b6eCE735Ab4DE255586bf5",
+  "symbol": "tUSDT",
+  "decimals": 6,
+  "line": "5000000000000"
+}
