@@ -52,7 +52,7 @@ contract DeployGate is Script {
         c.originChain = vm.envUint("ORIGIN_CHAIN_ID");
         c.originToken = vm.envAddress("ORIGIN_TOKEN");
         c.guardian = vm.envAddress("GUARDIAN");
-        c.funds = vm.envOr("GATE_FUNDS", uint256(0.005 ether));
+        c.funds = vm.envOr("GATE_FUNDS", uint256(0.001 ether));
     }
 
     function run() external {
