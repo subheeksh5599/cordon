@@ -1,0 +1,9 @@
+{
+  "callbackProxy": "0x476F44b11F5C942c58f4c8E3d0300E5710743585",
+  "chainId": 84532,
+  "gate": "0x6E755700E4CcfB97339C36EAac1F7fFa8Fb11A9e",
+  "guardian": "0x309Cd188221a6E27605379018959df6D67C7d668",
+  "market": "deployments/84532-base-guarded.json",
+  "originToken": "0x11132288d35D6306D2b6eCE735Ab4DE255586bf5",
+  "watcher": "0x26cBdaE5d9C8ef01B5d91E79f4c86bd403e66F99"
+}
