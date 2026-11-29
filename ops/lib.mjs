@@ -24,7 +24,9 @@ const need = (k) => {
   return v
 }
 
-export const LASNA = defineChain({ id: 5318007, name: "Reactive Lasna", nativeCurrency: { name: "lREACT", symbol: "lREACT", decimals: 18 }, rpcUrls: { default: { http: [need("LASNA_RPC_URL")] } } })
+export const LASNA = defineChain({ id: 5318007, name: "Reactive Lasna", nativeCurrency: { name: "lREACT", symbol: "lREACT", decimals: 18 }, rpcUrls: { default: { http: [need("LASNA_RPC_URL")] } },
+  // Lasna rejects a zero priority fee, which is what viem estimates there.
+  fees: { maxPriorityFeePerGas: async () => 1_000_000_000n } })
 export const BASE = defineChain({ id: 84532, name: "Base Sepolia", nativeCurrency: { name: "ETH", symbol: "ETH", decimals: 18 }, rpcUrls: { default: { http: [need("BASE_SEPOLIA_RPC_URL")] } } })
 export const UNI = defineChain({ id: 1301, name: "Unichain Sepolia", nativeCurrency: { name: "ETH", symbol: "ETH", decimals: 18 }, rpcUrls: { default: { http: [need("UNICHAIN_SEPOLIA_RPC_URL")] } } })
 export const CHAINS = { [LASNA.id]: LASNA, [BASE.id]: BASE, [UNI.id]: UNI }
