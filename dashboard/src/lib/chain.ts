@@ -75,8 +75,11 @@ const FROZEN = 1n << 57n
 
 // ------------------------------------------------------------------------------------------------ log reads
 
+/** Largest eth_getLogs block range each public RPC accepts. */
+const LOG_RANGE: Record<number, bigint> = { 5318007: 10_000n, 84532: 200n, 1301: 1_000n }
+
 /** getLogs in chunks from a start block, so public RPC range limits don't drop history. */
-async function logsFrom<T extends (typeof ev)[keyof typeof ev]>(chainId: number, address: Address, event: T, fromBlock: number, head: bigint, step = 10_000n) {
+async function logsFrom<T extends (typeof ev)[keyof typeof ev]>(chainId: number, address: Address, event: T, fromBlock: number, head: bigint, step = LOG_RANGE[chainId] ?? 1_000n) {
   const c = client(chainId)
   const out: any[] = []
   for (let from = BigInt(fromBlock); from <= head; from += step) {
@@ -87,7 +90,22 @@ async function logsFrom<T extends (typeof ev)[keyof typeof ev]>(chainId: number,
   return out as Array<{ args: any; blockNumber: bigint; transactionHash: Hex; logIndex: number }>
 }
 
+/** Seconds per block, for finding the block at a timestamp. */
+const BLOCK_SECONDS: Record<number, number> = { 5318007: 1, 84532: 0.2, 1301: 1 }
+
+/** The block on `chainId` produced at about `ms`: estimate from the head, then correct once from the estimate's own timestamp. */
+const headTimes = new Map<string, number>()
+async function blockNear(chainId: number, ms: number, head: bigint): Promise<bigint> {
+  // Both testnets keep a fixed block time, so one head timestamp per refresh is enough; callers pad the range.
+  const k = `${chainId}:${head}`
+  if (!headTimes.has(k)) headTimes.set(k, Number((await client(chainId).getBlock({ blockNumber: head })).timestamp) * 1000)
+  const per = BLOCK_SECONDS[chainId] * 1000
+  const est = head - BigInt(Math.max(0, Math.round((headTimes.get(k)! - ms) / per)))
+  return est > head ? head : est
+}
+
 const blockTimes = new Map<string, number>()
+const windowCache = new Map<string, any[]>()
 async function blockTime(chainId: number, n: bigint): Promise<number> {
   const k = `${chainId}:${n}`
   if (!blockTimes.has(k)) {
@@ -227,19 +245,65 @@ export const useCordon = create<Store>((set, get) => ({
         hops: hops.map((l) => ({ chainId: Number(l.args.chainId), from: l.args.from, to: l.args.to, amount: l.args.amount, tx: hex(l.args.originTxHash), originTx: l.transactionHash })),
       })
 
-      // Gates: every freeze and lift.
+      // Gates: look for each incident's freeze in a short window after its drain, since public RPCs only answer
+      // small block ranges (200 blocks on Base Sepolia). Lifts are searched in the same windows.
+      // Newest drains first, capped so a long history doesn't flood public RPCs.
+      drains.reverse()
+      drains.splice(12)
+      const gated = DEPLOYMENTS.markets.filter((m) => m.gate)
+      const WINDOW_MS = 90_000
       const gateLogs = await Promise.all(
-        DEPLOYMENTS.markets
-          .filter((m) => m.gate)
-          .map(async (m) => {
-            const h = heads[m.chainId]
-            if (h == null) return { m, cordoned: [], lifted: [] }
-            const [cordoned, lifted] = await Promise.all([
-              logsFrom(m.chainId, m.gate!, ev.cordoned, m.fromBlock, h),
-              logsFrom(m.chainId, m.gate!, ev.lifted, m.fromBlock, h),
-            ])
-            return { m, cordoned, lifted }
-          }),
+        gated.map(async (m) => {
+          const h = heads[m.chainId]
+          const cordoned: any[] = []
+          const lifted: any[] = []
+          if (h == null) return { m, cordoned, lifted }
+          // One block range per drain, merged where they overlap, then read in RPC-sized chunks.
+          const span = BigInt(Math.ceil(WINDOW_MS / (BLOCK_SECONDS[m.chainId] * 1000)))
+          const ranges = (
+            await Promise.all(
+              drains.map(async (d): Promise<[bigint, bigint] | null> => {
+                const at = await blockTime(Number(d.args.chainId), d.args.originBlock).catch(() => null)
+                if (at == null) return null
+                const from = await blockNear(m.chainId, at - 15_000, h)
+                return [from, from + span > h ? h : from + span]
+              }),
+            )
+          ).filter((r): r is [bigint, bigint] => r !== null)
+          ranges.sort((x, y) => (x[0] < y[0] ? -1 : 1))
+          const merged: [bigint, bigint][] = []
+          for (const r of ranges) {
+            const last = merged[merged.length - 1]
+            if (last && r[0] <= last[1] + 1n) last[1] = r[1] > last[1] ? r[1] : last[1]
+            else merged.push([r[0], r[1]])
+          }
+          const step = LOG_RANGE[m.chainId] ?? 1_000n
+          const seen = new Set<string>()
+          const chunks: [bigint, bigint][] = []
+          for (const [from, to] of merged) for (let f = from; f <= to; f += step) chunks.push([f, f + step - 1n > to ? to : f + step - 1n])
+          const results = await Promise.all(
+            chunks.map(async ([f, t]) => {
+              const ck = `${m.gate}:${f}:${t}`
+              let logs = windowCache.get(ck)
+              if (!logs) {
+                logs = (await client(m.chainId).getLogs({ address: m.gate!, events: [ev.cordoned, ev.lifted] as any, fromBlock: f, toBlock: t })) as any[]
+                if (t < h) windowCache.set(ck, logs) // a fully passed range never changes again
+              }
+              return logs
+            }),
+          )
+          for (const logs of results) {
+            {
+              for (const l of logs) {
+                const id = `${l.transactionHash}:${l.logIndex}`
+                if (seen.has(id)) continue
+                seen.add(id)
+                ;(l.eventName === "Cordoned" ? cordoned : lifted).push(l)
+              }
+            }
+          }
+          return { m, cordoned, lifted }
+        }),
       )
 
       const incidents: Incident[] = await Promise.all(
@@ -250,14 +314,15 @@ export const useCordon = create<Store>((set, get) => ({
             blockTime(originChain, d.args.originBlock).catch(() => null),
             blockTime(L.chainId, d.blockNumber).catch(() => null),
           ])
-          const freezes: Freeze[] = []
-          for (const g of gateLogs) {
-            for (const c of g.cordoned) {
-              if (hex(c.args.originTxHash) !== originTx || Number(c.args.originChainId) !== originChain) continue
+          const matches = gateLogs.flatMap((g) =>
+            g.cordoned.filter((c) => hex(c.args.originTxHash) === originTx && Number(c.args.originChainId) === originChain).map((c) => ({ g, c })),
+          )
+          const freezes: Freeze[] = await Promise.all(
+            matches.map(async ({ g, c }) => {
               const at = await blockTime(g.m.chainId, c.blockNumber)
-              freezes.push({ chainId: g.m.chainId, gate: g.m.gate!, tx: c.transactionHash, block: c.blockNumber, at, frozen: c.args.frozen, afterOriginMs: originAt ? at - originAt : NaN })
-            }
-          }
+              return { chainId: g.m.chainId, gate: g.m.gate!, tx: c.transactionHash, block: c.blockNumber, at, frozen: c.args.frozen, afterOriginMs: originAt ? at - originAt : NaN }
+            }),
+          )
           return {
             id: Number(d.args.incidentId),
             chainId: originChain,
