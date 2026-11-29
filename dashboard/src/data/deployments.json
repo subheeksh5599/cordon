@@ -1,5 +1,62 @@
 {
-  "lasna": null,
-  "origin": null,
-  "markets": []
+  "lasna": {
+    "chainId": 5318007,
+    "watcher": "0x26cBdaE5d9C8ef01B5d91E79f4c86bd403e66F99",
+    "owner": "0xA2BaCA764E6De4EC9eAAb953816e2f2914F097a9",
+    "fromBlock": 9558666
+  },
+  "origin": {
+    "chainId": 84532,
+    "hotWallet": "0x1f06cC372f9bFED003f77C48fe8D906DfFB05518",
+    "coldWallet": "0xa432f753B3Cfb5e8669d44db12049e97c6DF70Be",
+    "token": "0x11132288d35D6306D2b6eCE735Ab4DE255586bf5",
+    "symbol": "tUSDT",
+    "decimals": 6,
+    "line": "5000000000000"
+  },
+  "markets": [
+    {
+      "label": "base-guarded",
+      "chainId": 84532,
+      "guarded": true,
+      "pool": "0xA2E5719e820919Dae7eA417333da8bA21453ee08",
+      "configurator": "0xD72BebCDd8f9Ba78F46b2425E8243f5C5971E317",
+      "gate": "0x6E755700E4CcfB97339C36EAac1F7fFa8Fb11A9e",
+      "guardian": "0x309Cd188221a6E27605379018959df6D67C7d668",
+      "fromBlock": 65291819,
+      "tokens": {
+        "WETH": "0x4f5423bA8Bc29ec3e97A819DA2FfC4706366d2d7",
+        "tUSDC": "0xc3f91Bb56B3163A8775176874d3599406266f189",
+        "tUSDT": "0x11132288d35D6306D2b6eCE735Ab4DE255586bf5"
+      }
+    },
+    {
+      "label": "uni-guarded",
+      "chainId": 1301,
+      "guarded": true,
+      "pool": "0xA2E5719e820919Dae7eA417333da8bA21453ee08",
+      "configurator": "0xD72BebCDd8f9Ba78F46b2425E8243f5C5971E317",
+      "gate": "0x9141A5c81f146cB3DDF73e53B3006dF57F30A00D",
+      "guardian": "0x309Cd188221a6E27605379018959df6D67C7d668",
+      "fromBlock": 69127829,
+      "tokens": {
+        "WETH": "0x4f5423bA8Bc29ec3e97A819DA2FfC4706366d2d7",
+        "tUSDC": "0xc3f91Bb56B3163A8775176874d3599406266f189",
+        "tUSDT": "0x11132288d35D6306D2b6eCE735Ab4DE255586bf5"
+      }
+    },
+    {
+      "label": "uni-unguarded",
+      "chainId": 1301,
+      "guarded": false,
+      "pool": "0x75c19135807FC77370fC4b9fEF653001c36de568",
+      "configurator": "0xA219350eE98Eb6400fd129E9F438d8b430b27ED8",
+      "fromBlock": 69127743,
+      "tokens": {
+        "WETH": "0x4f5423bA8Bc29ec3e97A819DA2FfC4706366d2d7",
+        "tUSDC": "0xc3f91Bb56B3163A8775176874d3599406266f189",
+        "tUSDT": "0x11132288d35D6306D2b6eCE735Ab4DE255586bf5"
+      }
+    }
+  ]
 }
