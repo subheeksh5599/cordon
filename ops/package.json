@@ -1,0 +1,17 @@
+{
+  "name": "cordon-ops",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "setup": "node setup.mjs",
+    "sync": "node sync.mjs",
+    "drill": "node drill.mjs",
+    "bench": "node bench.mjs",
+    "summarize": "node summarize.mjs",
+    "verify": "node verify.mjs",
+    "balances": "node balances.mjs"
+  },
+  "dependencies": {
+    "viem": "^2.57.10"
+  }
+}

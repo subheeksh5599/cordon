@@ -4,7 +4,8 @@
 
 ### When an exchange wallet starts getting drained, Cordon closes the lending escape route on every chain, in seconds.
 
-[![Stage](https://img.shields.io/badge/stage-design%20%E2%80%94%20not%20deployed-orange)](#live-status)
+[![Stage](https://img.shields.io/badge/stage-built%2C%20testnet%20deploy%20pending-orange)](#live-status)
+[![Tests](https://img.shields.io/badge/forge%20tests-36%20passing-16a34a)](#attack--test)
 [![Contracts](https://img.shields.io/badge/contracts-Solidity%200.8.29-363636?logo=solidity)](docs/DESIGN.md)
 [![Network](https://img.shields.io/badge/reactive-Lasna%20%C2%B7%20Base%20Sepolia%20%C2%B7%20Unichain%20Sepolia-6b4fbb)](docs/DESIGN.md#chains-and-roles)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -16,7 +17,7 @@
 
 </div>
 
-> **Status: design stage. No contract is deployed yet. Every address, hash and latency figure in this repo will come from a real testnet run, and nothing below is claimed as live until the Live status table says so.**
+> **Status: contracts, tests, deploy scripts, benchmark harness, landing and dashboard are built. The full deployment has been rehearsed end to end on local forks of all three chains. Nothing is deployed on the live testnets yet, so no address, hash or latency figure is claimed until the Live status table links to it.**
 
 Thieves who drain an exchange have a problem: most stolen dollars are stablecoins, and stablecoin issuers can freeze them. So the first thing a thief does is swap them into something nobody can freeze. A lending market is the fastest way to do that. Deposit the stolen stablecoins, borrow ETH, walk away. Cordon watches exchange hot wallets on every chain, spots a drain in about a second, and freezes new deposits and borrows on lending markets everywhere before the thief can get there. Repay, withdraw and liquidation stay open.
 
@@ -28,16 +29,17 @@ DRAIN SEEN  →  ONE REACTION  →  EVERY CHAIN FROZEN      (seconds, not hours)
 
 | Surface | Status | The evidence |
 |---|---|---|
-| Watcher contract (Lasna) | Not deployed | nothing yet |
-| Freeze callbacks (Base Sepolia, Unichain Sepolia) | Not deployed | nothing yet |
-| Lending markets on both testnets | Not deployed | nothing yet |
-| Benchmark (drains plus honest transfers) | Not run | nothing yet |
-| Incident page | Not built | nothing yet |
+| Contracts and tests | Built | `forge test`: 36 passing, 17 of them against the unmodified lending code |
+| Deployment, all three chains | Rehearsed on local forks | [`ops/deploy.sh`](ops/deploy.sh) ran end to end against forks of Lasna, Base Sepolia and Unichain Sepolia; a forked `react()` on the real Lasna system contract requested both freezes, and both gates froze their markets |
+| Watcher contract (Lasna) | Not deployed | waiting on testnet funds |
+| Gates and markets (Base Sepolia, Unichain Sepolia) | Not deployed | waiting on testnet funds |
+| Benchmark (drains plus honest transfers) | Harness built, not run | [`ops/bench.mjs`](ops/bench.mjs) |
+| Landing and dashboard | Built | [`site/`](site), [`dashboard/`](dashboard); the dashboard reads every value from the chains and shows "not deployed" until then |
 | Demo video | Not recorded | nothing yet |
 
 ## The 20-second pitch
 
-On Oct 29, 2026, $6.43B was drained from an exchange's hot wallets across 11 chains, the largest theft on record. 34 minutes after the main drain, a wallet in the attacker's group deposited 60M stolen USDT into the largest lending market and borrowed $44.6M of ETH. The market's guardians froze 175 markets on 16 networks, by hand, through multisigs. The last freeze landed 2 h 48 min after the first sign. Cordon does that same freeze, automatically, on every chain, in about two seconds. It applies the same reserve freeze the guardians applied, holds no key that can move money, and only blocks new deposits and borrows.
+On Oct 29, 2026, $6.43B was drained from an exchange's hot wallets across 11 chains, the largest theft on record. 34 minutes after the main drain, a wallet in the attacker's group deposited 60M stolen USDT into the largest lending market and borrowed $44.6M of ETH. The market's guardians froze 175 markets on 16 networks, by hand, through multisigs. The last freeze landed 2 h 48 min after the first sign. Cordon does that same freeze, automatically, on every chain, in seconds. It applies the same reserve freeze the guardians applied, holds no key that can move money, and only blocks new deposits and borrows.
 
 ## Table of contents
 
@@ -52,6 +54,8 @@ On Oct 29, 2026, $6.43B was drained from an exchange's hot wallets across 11 cha
 - [What the benchmark measures](#what-the-benchmark-measures)
 - [Who can do what](#who-can-do-what)
 - [Attack → test](#attack--test)
+- [Run it](#run-it)
+- [Repository layout](#repository-layout)
 - [Limitations](#limitations)
 - [Documentation](#documentation)
 - [Build plan](#build-plan)
@@ -134,12 +138,15 @@ Transfer logs cross from the origin chains into Lasna through Reactive's subscri
 
 | Guarantee | Where | Test |
 |---|---|---|
-| Only the watcher, through the callback proxy, can freeze | `CordonGate` | planned |
-| The gate can freeze, and can do nothing else | `CordonGate` (holds only the emergency role) | planned |
-| Transfers between allowlisted exchange wallets never trigger | `CordonWatcher` | planned |
-| Repay, withdraw and liquidation keep working while frozen | lending market (unmodified) | planned |
-| One drain triggers one freeze per market, never a callback storm | `CordonWatcher` (per-incident latch) | planned |
-| A freeze is lifted only by the guardian | `CordonGate` | planned |
+| Only the watcher, through the callback proxy, can freeze | `CordonGate` | `test_onlyTheCallbackProxy`, `test_onlyTheWatcherThroughTheProxy` |
+| The gate holds the emergency role and nothing more | `CordonGate` + the market's access control | `test_gateHoldsOnlyTheEmergencyRole` |
+| A freeze blocks new deposits of the drained token and new borrows of the exit coin | lending market (unmodified) | `test_guarded_attackerCanNotSupplyTheDrainedToken`, `test_guarded_noOneCanBorrowTheExitAsset` |
+| Every other reserve stays open | `CordonGate` | `test_freezesExactlyTheConfiguredReserves` |
+| Repay, withdraw and liquidation keep working while frozen | lending market (unmodified) | `test_frozen_borrowerCanStillRepay`, `test_frozen_lenderCanStillWithdraw`, `test_frozen_liquidationStillWorks` |
+| Transfers between allowlisted exchange wallets never trigger | `CordonWatcher` | `test_transferToAllowlistedExchangeWallet_neverTriggers`, `testFuzz_allowlisted_neverFires` |
+| One drain triggers one freeze round per market, never a callback storm | `CordonWatcher` | `test_oneFreezeRoundPerWindow_noCallbackStorm` |
+| A freeze is lifted only by the guardian | `CordonGate` | `test_onlyGuardianLifts_andMarketReopens`, `test_guardianCanNotFreeze` |
+| The whole loop, watcher to market | both | `test_endToEnd_drainOnOriginFreezesTheMarket` |
 
 ## What the benchmark measures
 
@@ -162,18 +169,52 @@ Method and run size: [docs/DESIGN.md#benchmark](docs/DESIGN.md#benchmark).
 
 | Abuse | The answer | Test |
 |---|---|---|
-| A random caller calls the gate's freeze | rejected: sender isn't the callback proxy | planned |
-| A fake reactive contract sends a callback | rejected: the proxy's reported sender isn't the watcher | planned |
-| An exchange rebalances 50M between its own wallets | no trigger: the receiver is allowlisted | planned |
-| An attacker drains in many small transfers | caught: the rule sums outflows over a window | planned |
-| An attacker waits out the freeze | no timer exists; only the guardian lifts it | planned |
-| A freeze callback fails on one chain | the watcher sees the failure and retries | planned |
-| The thief hops funds to a second fresh wallet | the one-hop subscription catches it and logs it | planned |
+| A random caller calls the gate's freeze | rejected: sender isn't the callback proxy | `test_onlyTheCallbackProxy` |
+| A fake reactive contract sends a callback | rejected: the proxy's injected sender isn't the watcher | `test_onlyTheWatcherThroughTheProxy` |
+| An exchange rebalances 50M between its own wallets | no trigger: the receiver is allowlisted | `test_transferToAllowlistedExchangeWallet_neverTriggers` |
+| Junk token emits a fake Transfer from the hot wallet | ignored: only tokens with a configured line count | `test_unknownToken_isIgnored` |
+| An attacker drains in many small transfers | caught: the rule sums outflows over a window | `test_splitDrain_isSummedOverTheWindow`, `testFuzz_belowLine_neverFires` |
+| An attacker waits out the freeze | no timer exists; only the guardian lifts it | `test_frozenStaysFrozenOverTime` |
+| A freeze callback fails on one chain | the watcher sees `CallbackFailure` and retries once with double gas | `test_failedCallback_isRetriedOnceWithDoubleGas` |
+| The thief hops funds to a second fresh wallet | the one-hop follow catches it and logs it | `test_drainReceiver_isFollowed_andItsNextHopIsLogged` |
+
+## Run it
+
+```bash
+# contracts and tests (needs Foundry)
+cd contracts && forge test
+
+# deploy everything to the testnets from the keys in .env, then seed balances and sync the dashboard
+ops/deploy.sh
+
+# one drain or one honest transfer on the live testnets, then a benchmark of N drains with honest traffic mixed in
+cd ops && node drill.mjs drain && node bench.mjs 50 1 && node summarize.mjs
+
+# re-read every quoted transaction from public RPCs, no keys needed
+cd ops && node verify.mjs
+
+# landing at / and dashboard at /app/
+npm run build && python3 -m http.server -d dist 8812
+```
+
+## Repository layout
+
+| Path | What's in it |
+|---|---|
+| `contracts/src/CordonWatcher.sol` | The reactive contract on Lasna: drain rule, fan-out, one-hop follow, retry |
+| `contracts/src/CordonGate.sol` | The callback contract next to each market: freeze, lift, nothing else |
+| `contracts/test/` | Watcher unit and fuzz tests, and gate tests against the unmodified lending code |
+| `contracts/script/` | Market, gate and watcher deployment scripts |
+| `ops/` | Deploy orchestration, seeding, drills, benchmark, summary and keyless verify |
+| `dashboard/` | The console at `/app/`, reading Lasna, Base Sepolia and Unichain Sepolia straight from the browser |
+| `site/` | The landing page at `/` |
+| `scripts/assets/` | Generators for every piece of landing artwork that carries the product |
 
 ## Limitations
 
 - **Native coin transfers emit no event.** Reactive reads logs, so a plain ETH send out of a hot wallet is invisible to the watcher. Token transfers are visible. On Oct 29 the same transaction that moved 167k ETH also moved 1.62B USDT, which emits logs.
 - **The list of exchange wallets is public data that someone has to keep current.** Addresses come from public explorer labels and the exchange's own proof-of-reserves lists.
+- **A freeze also zeroes the frozen asset's LTV.** That's how the lending code freezes a reserve, and it's what the guardians did on Oct 29. Existing borrowers keep their positions and can repay, but can't borrow more against that asset until the freeze is lifted.
 - **Testnet markets, not the real one.** The demo runs the unmodified open-source lending code on testnets, with the gate given the emergency role. The real market would have to grant that role through its own governance.
 - **The hot wallet in the demo is ours.** It stands in for an exchange wallet. The amounts and timing replay the Oct 29 sequence at scale.
 

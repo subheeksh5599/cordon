@@ -60,9 +60,9 @@ Take Reactive away and you need an off-chain indexer watching several chains, pl
 
 ## Day-one checks
 
-| Check | Kills or changes |
-|---|---|
-| A wildcard-contract subscription (`address(0)` plus `topic1 = hotWallet`) delivers logs from two different test tokens on Base Sepolia | If it fails, subscribe per token contract instead |
-| A gate holding only the emergency role can call `setReserveFreeze` on our deployed market | If it fails, the design needs the risk admin role and must say so |
-| A deliberately failing callback emits `CallbackFailure`, and Lasna can subscribe to it | If it fails, the retry moves to the incident page as a flag |
-| Repay and withdraw succeed on a frozen reserve | Core claim, so it must pass |
+| Check | Kills or changes | Status |
+|---|---|---|
+| A wildcard-contract subscription (`address(0)` plus `topic1 = hotWallet`) delivers logs from two different test tokens on Base Sepolia | If it fails, subscribe per token contract instead | Needs the live network: a fork can't run `react()` |
+| A gate holding only the emergency role can call `setReserveFreeze` on our deployed market | If it fails, the design needs the risk admin role and must say so | Confirmed: `test_gateHoldsOnlyTheEmergencyRole` and every freeze test |
+| A deliberately failing callback emits `CallbackFailure`, and Lasna can subscribe to it | If it fails, the retry moves to the incident page as a flag | Confirmed in the proxy source: `CallbackFailure(address indexed target_, bytes payload_)` |
+| Repay and withdraw succeed on a frozen reserve | Core claim, so it must pass | Confirmed: `test_frozen_borrowerCanStillRepay`, `test_frozen_lenderCanStillWithdraw` |

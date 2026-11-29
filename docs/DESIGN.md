@@ -75,7 +75,7 @@ Why amounts and not "% of balance": a reactive contract only sees logs and can't
 | The drained token's reserve, if the market lists it | No new deposits of stolen coins as collateral |
 | Each exit asset's reserve (WETH and others nobody can freeze) | No new borrows of the coin thieves exit into |
 
-Freezing a reserve blocks new supply and borrow of that asset. Repay, withdraw and liquidation keep working, which is the documented behaviour of a reserve freeze. Every other reserve stays fully open.
+Freezing a reserve blocks new supply and borrow of that asset. Repay, withdraw and liquidation keep working (tested against the lending code). The lending code also sets the frozen asset's LTV to zero, so positions using it as collateral can't borrow more until the freeze is lifted. A reserve that's already frozen can't be frozen again (the call reverts), so the gate checks the flag first. Every other reserve stays fully open.
 
 ## Following the money one hop
 
@@ -83,7 +83,7 @@ When a drain triggers, the watcher subscribes to `Transfer` logs where `topic1 =
 
 ## Callback failure and retry
 
-If a freeze callback fails on a destination chain (out of gas, gate misconfigured), the watcher must know. Per the Omni docs, a reverting callback still gets billed and the proxy emits `CallbackFailure`. The watcher subscribes to `CallbackFailure` on each destination proxy, matches it to the open incident, and re-requests once with a higher gas limit. **Day-one check:** confirm the event's exact signature and fields on a deliberately failing callback before the retry logic depends on them. The incident page also reads each gate's `Cordoned` events and flags any market that never froze.
+If a freeze callback fails on a destination chain (out of gas, gate misconfigured), the watcher must know. Per the Omni docs, a reverting callback still gets billed and the proxy emits `CallbackFailure`. The watcher subscribes to `CallbackFailure` on each destination proxy, matches it to the open incident, and re-requests once with a higher gas limit. The event is `CallbackFailure(address indexed target_, bytes payload_)` in the Omni proxy source, so the watcher subscribes with `topic1 = gate` and re-sends the logged payload. The incident page also reads each gate's `Cordoned` events and flags any market that never froze.
 
 Each gate is billed by its proxy for every callback, so every gate is funded with testnet ETH before a run, and its balance is shown on the incident page.
 
