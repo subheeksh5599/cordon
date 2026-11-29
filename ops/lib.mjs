@@ -92,3 +92,19 @@ export const ABI = {
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 export const LINE = BigInt(process.env.LINE ?? 5_000_000n * 10n ** 6n)
+
+/** Largest eth_getLogs block range each public RPC accepts (Base Sepolia's is 200). */
+export const LOG_RANGE = { 5318007: 10_000n, 84532: 200n, 1301: 1_000n }
+
+/** getLogs from `fromBlock` to the head in RPC-sized chunks. */
+export async function logsSince(chainId, args, fromBlock) {
+  const c = pub(chainId)
+  const head = await c.getBlockNumber()
+  const step = LOG_RANGE[chainId] ?? 1_000n
+  const out = []
+  for (let f = BigInt(fromBlock); f <= head; f += step) {
+    const t = f + step - 1n > head ? head : f + step - 1n
+    out.push(...(await c.getLogs({ ...args, fromBlock: f, toBlock: t })))
+  }
+  return out
+}
