@@ -51,6 +51,7 @@ export default function OverviewPage() {
   const incidents = useCordon((s) => s.incidents)
   const watcher = useCordon((s) => s.watcher)
   const markets = useCordon((s) => s.markets)
+  const err = useCordon((s) => s.errors.watcher)
   if (!deployed()) {
     return (
       <BaseLayout>
@@ -77,9 +78,9 @@ export default function OverviewPage() {
           sub={bench.drains ? `${(bench.honest as any)?.falseFreezes ?? 0} false freezes` : undefined}
         />
       </div>
-      <div className="grid gap-4 px-4 lg:grid-cols-5 lg:px-6">
+      <div className="grid gap-4 px-4 xl:grid-cols-5 lg:px-6">
         <Section
-          className="lg:col-span-3"
+          className="xl:col-span-3"
           title={last ? `Last incident #${last.id}` : "Last incident"}
           action={
             <Button variant="ghost" size="sm" render={<Link to="/incidents" />} nativeButton={false}>
@@ -87,9 +88,9 @@ export default function OverviewPage() {
             </Button>
           }
         >
-          {incidents == null ? <Reading title="Reading the watcher's events on Lasna" height={200} /> : last ? <IncidentTimeline incident={last} /> : <Empty>No drain has been detected yet.</Empty>}
+          {incidents == null ? <Reading title={err ? "Couldn't read the chain yet, retrying" : "Reading the watcher's events on Lasna"} detail={err} height={200} /> : last ? <IncidentTimeline incident={last} /> : <Empty>No drain has been detected yet.</Empty>}
         </Section>
-        <Section className="lg:col-span-2" title="Markets now" hint="Frozen means no new deposits or borrows of that asset. Repay, withdraw and liquidation stay open.">
+        <Section className="xl:col-span-2" title="Markets now" hint="Frozen means no new deposits or borrows of that asset. Repay, withdraw and liquidation stay open.">
           <MarketsTable />
         </Section>
       </div>
