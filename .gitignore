@@ -1,6 +1,8 @@
 .env
+broadcast/*/31337/
+cache/
+dist/
+node_modules/
+out/
 RESEARCH.md
 RUNBOOK.md
-out/
-cache/
-broadcast/*/31337/
