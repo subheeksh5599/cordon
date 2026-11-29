@@ -48,7 +48,13 @@ export function units(x: bigint | null | undefined, decimals = 6) {
 /** Seconds with one decimal, from milliseconds. */
 export function secs(ms: number | null | undefined) {
   if (ms == null || !Number.isFinite(ms)) return "—"
-  return `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)} s`
+  return `${(ms / 1000).toFixed(Math.abs(ms) < 10_000 ? 1 : 0)} s`
+}
+
+/** A delay after the drain, signed: "+2.0 s", or "−1.0 s" when another chain's clock reads earlier. */
+export function after(ms: number | null | undefined) {
+  if (ms == null || !Number.isFinite(ms)) return "—"
+  return ms < 0 ? `−${secs(-ms)}` : `+${secs(ms)}`
 }
 
 export function when(ms: number | null | undefined) {
