@@ -59,16 +59,18 @@ async function attackerCollateral(chainId, m, token, amount) {
 
 const flag = (k) => process.argv.includes(k)
 
-await topUp(BASE.id, "hotwallet", parseEther("0.002"))
-await topUp(BASE.id, "attacker", parseEther("0.003"))
-await topUp(UNI.id, "attacker", parseEther("0.003"))
-await topUp(BASE.id, "guardian", parseEther("0.002"))
-await topUp(UNI.id, "guardian", parseEther("0.002"))
+// Gas on these testnets costs a few millionths of an ETH per transaction; these cover hundreds of runs.
+const GAS = parseEther(process.env.ROLE_GAS ?? "0.0005")
+await topUp(BASE.id, "hotwallet", GAS)
+await topUp(BASE.id, "attacker", GAS)
+await topUp(UNI.id, "attacker", GAS)
+await topUp(BASE.id, "guardian", GAS)
+await topUp(UNI.id, "guardian", GAS)
 
 await mintTo(BASE.id, M.baseGuarded.tokens.tUSDT, A.hotwallet.address, 2_000_000_000n * 10n ** 6n)
 
 if (!flag("--skip-liquidity")) {
-  const weth = parseEther(process.env.SEED_WETH ?? "0.005")
+  const weth = parseEther(process.env.SEED_WETH ?? "0.0005")
   await seedLender(BASE.id, M.baseGuarded, weth)
   await seedLender(UNI.id, M.uniGuarded, weth)
   await seedLender(UNI.id, M.uniUnguarded, weth)
