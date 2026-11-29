@@ -1,7 +1,7 @@
 import type * as React from "react"
 import { TxLink, AddrLink, Tag } from "@/components/cordon/parts"
 import { CHAINS, symbolOf, type Incident, DEPLOYMENTS } from "@/lib/chain"
-import { secs, units, when } from "@/lib/format"
+import { after, units, when } from "@/lib/format"
 
 /** One drain, step by step, with every step's transaction and its delay from the drain's block. */
 export function IncidentTimeline({ incident: i }: { incident: Incident }) {
@@ -19,7 +19,7 @@ export function IncidentTimeline({ incident: i }: { incident: Incident }) {
       tx: <TxLink chainId={i.chainId} hash={i.originTx} />,
     },
     {
-      t: i.reactAt && i.originAt ? `+${secs(i.reactAt - i.originAt)}` : "—",
+      t: i.reactAt && i.originAt ? after(i.reactAt - i.originAt) : "—",
       chain: "Lasna",
       what: (
         <>
@@ -29,7 +29,7 @@ export function IncidentTimeline({ incident: i }: { incident: Incident }) {
       tx: <TxLink chainId={5318007} hash={i.reactTx} />,
     },
     ...i.freezes.map((f) => ({
-      t: `+${secs(f.afterOriginMs)}`,
+      t: after(f.afterOriginMs),
       chain: CHAINS[f.chainId]?.short ?? String(f.chainId),
       what: (
         <>
@@ -53,7 +53,7 @@ export function IncidentTimeline({ incident: i }: { incident: Incident }) {
         ))}
       </div>
       {missing.length > 0 && <p className="text-xs text-warning">Still waiting on {missing.map((m) => CHAINS[m.chainId]?.short).join(", ")}.</p>}
-      <p className="text-xs text-muted-foreground">Drain block at {when(i.originAt)}. Delays are block timestamp minus the drain's block timestamp.</p>
+      <p className="text-xs text-muted-foreground">Drain block at {when(i.originAt)}. Delays are each block's timestamp minus the drain block's. Timestamps are whole seconds and each chain keeps its own clock, so a step can read up to a second early.</p>
     </div>
   )
 }
