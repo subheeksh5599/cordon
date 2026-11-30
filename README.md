@@ -6,7 +6,7 @@
 
 [![Stage](https://img.shields.io/badge/status-live%20on%20Lasna%20%C2%B7%20Base%20Sepolia%20%C2%B7%20Unichain%20Sepolia-16a34a)](#live-status)
 [![CI](https://github.com/subheeksh5599/cordon/actions/workflows/ci.yml/badge.svg)](https://github.com/subheeksh5599/cordon/actions/workflows/ci.yml)
-[![Tests](https://img.shields.io/badge/forge%20tests-36%20passing-16a34a)](#attack--test)
+[![Tests](https://img.shields.io/badge/forge%20tests-40%20passing-16a34a)](#attack--test)
 [![Contracts](https://img.shields.io/badge/contracts-Solidity%200.8.29-363636?logo=solidity)](docs/DESIGN.md)
 [![Network](https://img.shields.io/badge/reactive-Lasna%20%C2%B7%20Base%20Sepolia%20%C2%B7%20Unichain%20Sepolia-6b4fbb)](docs/DESIGN.md#chains-and-roles)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -30,14 +30,15 @@ DRAIN SEEN  →  ONE REACTION  →  EVERY CHAIN FROZEN      (seconds, not hours)
 
 | Surface | Status | The evidence |
 |---|---|---|
-| Contracts and tests | Built | `forge test`: 36 passing, 17 of them against the unmodified lending code; CI runs them on every push |
+| Contracts and tests | Built | `forge test`: 40 passing, 17 of them against the unmodified lending code; CI runs them on every push |
 | Watcher on Lasna | Live, verified | [`0x26cB…6F99`](https://lasna.reactscan.net/address/0x26cBdaE5d9C8ef01B5d91E79f4c86bd403e66F99), Sourcify exact match |
 | Gates on Base Sepolia and Unichain Sepolia | Live, verified | [docs/DEPLOYMENTS.md](docs/DEPLOYMENTS.md), Sourcify exact match |
 | Lending markets (2 guarded, 1 unguarded) | Live | unmodified open-source lending code, [docs/DEPLOYMENTS.md](docs/DEPLOYMENTS.md) |
 | Full loop: drain → `react()` → freezes on both chains → attacker's borrow reverts | Live | [experiments/live-checks.md](experiments/live-checks.md) |
 | One-hop follow | Live | [experiments/live-checks.md](experiments/live-checks.md#3-one-hop-follow) |
-| Benchmark (drains plus honest transfers) | Running | [`results/bench.jsonl`](results/bench.jsonl) |
-| Landing and dashboard | Built, reads the live contracts | [`site/`](site), [`dashboard/`](dashboard) |
+| Benchmark: 50 drains, 50 honest transfers | Done | [results/summary.md](results/summary.md): every market frozen p50 2 s, p95 3 s; 0 false freezes; 100/100 guarded borrows reverted |
+| Run a drain from the dashboard | Live | [Demo exchange](https://sepolia.basescan.org/address/0x514860Fb3f8212b9db751C2fFa5BDeBC9ece6E9C) anyone can drain; the **Run a drain** page follows the drain, the watcher and both freezes from chain logs, then tries the thief's borrow |
+| Landing and dashboard | Live data, no sample values | [`site/`](site), [`dashboard/`](dashboard) |
 | Demo video | Not recorded | nothing yet |
 
 ## The 20-second pitch
@@ -151,13 +152,29 @@ Transfer logs cross from the origin chains into Lasna through Reactive's subscri
 | A freeze is lifted only by the guardian | `CordonGate` | `test_onlyGuardianLifts_andMarketReopens`, `test_guardianCanNotFreeze` |
 | The whole loop, watcher to market | both | `test_endToEnd_drainOnOriginFreezesTheMarket` |
 
-## What the benchmark measures
+## Benchmark results
 
-- **Time to frozen:** origin block timestamp to destination block timestamp, per chain. Reported as p50, p95 and max over every run, failures included.
-- **False alarms:** honest large transfers between the exchange's own wallets run in between drains. The target is zero freezes from them, and every result is published.
-- **Race outcome:** in each drain run, a scripted attacker tries to deposit and borrow on both a guarded and an unguarded market. The table records who won each race.
+50 drains and 50 honest transfers on the live testnets, interleaved, every run kept ([`results/bench.jsonl`](results/bench.jsonl), summary in [results/summary.md](results/summary.md)). Delays run from the drain's block timestamp on Base Sepolia to each step's block timestamp.
 
-Method and run size: [docs/DESIGN.md#benchmark](docs/DESIGN.md#benchmark).
+| Step | Runs | Min | p50 | p95 | Max |
+|---|---|---|---|---|---|
+| Watcher `react()` on Lasna | 50 | −1 s | −1 s | 0 s | 0 s |
+| Base Sepolia market frozen | 50 | 0 s | 1 s | 2 s | 2 s |
+| Unichain Sepolia market frozen | 50 | 2 s | 2 s | 3 s | 3 s |
+| **Every guarded market frozen** | 50 | 2 s | **2 s** | **3 s** | 3 s |
+
+- Drains that failed to freeze every market: **0 of 50**
+- Honest 10M transfers to the exchange's own wallet: **50**, detected as drains: **0**, freezes caused: **0**
+- The thief's WETH borrow after the freeze: **100 of 100 reverted** on the guarded markets, **50 of 50 went through** on the unguarded one
+- `node ops/verify.mjs` re-reads every quoted transaction and contract deployment from public RPCs with no keys: **405/405 ok**
+
+Block timestamps are whole seconds and each chain keeps its own clock, so every figure is accurate to about a second; the Lasna step reading −1 s means Lasna stamped its block a second "before" Base's. In each run the thief's borrow is sent once the freezes have landed, so the race rows show what a borrow meets after Cordon acts.
+
+### Method
+
+- **Time to frozen:** origin block timestamp to destination block timestamp, per chain, p50/p95/max over every run, failures included.
+- **False alarms:** honest large transfers between the exchange's own wallets run between drains.
+- **Race outcome:** after each drain, a scripted thief sends a real WETH borrow to both guarded markets and the unguarded one. The guardian then lifts the freezes so the next run starts open.
 
 ## Who can do what
 
@@ -190,6 +207,9 @@ cd contracts && forge test
 # deploy everything to the testnets from the keys in .env, then seed balances and sync the dashboard
 ops/deploy.sh
 
+# run the drill from the dashboard with this machine's keys (Run a drain page), no wallet needed
+cd ops && node console.mjs
+
 # one drain or one honest transfer on the live testnets, then a benchmark of N drains with honest traffic mixed in
 cd ops && node drill.mjs drain && node bench.mjs 50 1 && node summarize.mjs
 
@@ -206,6 +226,7 @@ npm run build && python3 -m http.server -d dist 8812
 |---|---|
 | `contracts/src/CordonWatcher.sol` | The reactive contract on Lasna: drain rule, fan-out, one-hop follow, retry |
 | `contracts/src/CordonGate.sol` | The callback contract next to each market: freeze, lift, nothing else |
+| `contracts/src/DemoExchange.sol` | A testnet hot wallet anyone can drain or rebalance, so the loop runs from the dashboard |
 | `contracts/test/` | Watcher unit and fuzz tests, and gate tests against the unmodified lending code |
 | `contracts/script/` | Market, gate and watcher deployment scripts |
 | `ops/` | Deploy orchestration, seeding, drills, benchmark, summary and keyless verify |
@@ -219,7 +240,8 @@ npm run build && python3 -m http.server -d dist 8812
 - **The list of exchange wallets is public data that someone has to keep current.** Addresses come from public explorer labels and the exchange's own proof-of-reserves lists.
 - **A freeze also zeroes the frozen asset's LTV.** That's how the lending code freezes a reserve, and it's what the guardians did on Oct 29. Existing borrowers keep their positions and can repay, but can't borrow more against that asset until the freeze is lifted.
 - **Testnet markets, not the real one.** The demo runs the unmodified open-source lending code on testnets, with the gate given the emergency role. The real market would have to grant that role through its own governance.
-- **The hot wallet in the demo is ours.** It stands in for an exchange wallet. The amounts and timing replay the Oct 29 sequence at scale.
+- **The hot wallets in the demo are ours.** A key-held wallet (the benchmark) and the public demo exchange (the dashboard) stand in for an exchange's hot wallets. The watcher treats them exactly as it would a real one.
+- **The demo exchange is public.** Anyone can drain it once every 180 s, and each drain spends the watcher's lREACT and the gates' gas. That's the price of an operable demo; a real deployment watches only real exchange wallets.
 
 ## Documentation
 
