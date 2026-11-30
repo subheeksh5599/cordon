@@ -5,6 +5,7 @@ import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { useTheme } from "@/hooks/use-theme"
 import { deployed } from "@/lib/chain"
+import { WalletButton } from "@/components/cordon/wallet-button"
 
 const TITLES: Record<string, string> = {
   "/": "Overview",
@@ -37,6 +38,7 @@ export function SiteHeader() {
         <h1 className="text-base font-medium">{TITLES[pathname] ?? "Cordon"}</h1>
         <span className="hidden text-sm text-muted-foreground md:inline">{deployed() ? "Live from Reactive Lasna, Base Sepolia and Unichain Sepolia" : "Read live from the chains. Contracts not deployed yet"}</span>
         <div className="ml-auto flex items-center gap-2">
+          <WalletButton />
           <ModeToggle />
         </div>
       </div>
