@@ -12,6 +12,7 @@ import WatchlistPage from "@/pages/watchlist"
 import BenchmarkPage from "@/pages/benchmark"
 import ContractsPage from "@/pages/contracts"
 import CasePage from "@/pages/case"
+import DrillPage from "@/pages/drill"
 
 // Hash routes (/app/#/incidents) so any static host serves every page without rewrite rules.
 const router = createHashRouter([
@@ -20,6 +21,7 @@ const router = createHashRouter([
     HydrateFallback: RootFallback,
     children: [
       { path: "/", element: <OverviewPage /> },
+      { path: "/drill", element: <DrillPage /> },
       { path: "/incidents", element: <IncidentsPage /> },
       { path: "/markets", element: <MarketsPage /> },
       { path: "/watchlist", element: <WatchlistPage /> },

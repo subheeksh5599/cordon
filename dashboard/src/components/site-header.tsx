@@ -8,6 +8,7 @@ import { deployed } from "@/lib/chain"
 
 const TITLES: Record<string, string> = {
   "/": "Overview",
+  "/drill": "Run a drain",
   "/incidents": "Incidents",
   "/markets": "Markets",
   "/watchlist": "Watchlist",

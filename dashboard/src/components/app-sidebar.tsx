@@ -1,5 +1,5 @@
 import * as React from "react"
-import { LayoutDashboard, Siren, Landmark, Eye, Timer, FileCode2, ArrowLeft, History } from "lucide-react"
+import { LayoutDashboard, Siren, Landmark, Eye, Timer, FileCode2, ArrowLeft, History, Zap } from "lucide-react"
 import { Logo } from "@/components/logo"
 import { NavMain } from "@/components/nav-main"
 import { useCordon, CHAINS } from "@/lib/chain"
@@ -18,6 +18,7 @@ const navGroups = [
   {
     label: "Cordon",
     items: [
+      { title: "Run a drain", url: "/drill", icon: Zap },
       { title: "Overview", url: "/", icon: LayoutDashboard },
       { title: "Incidents", url: "/incidents", icon: Siren },
       { title: "Markets", url: "/markets", icon: Landmark },
