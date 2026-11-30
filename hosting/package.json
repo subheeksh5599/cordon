@@ -1,0 +1,12 @@
+{
+  "name": "cordon-hosting",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy": "npm --prefix .. run build && npx convex deploy --yes && npx @convex-dev/static-hosting upload --dist ../dist --prod --no-spa"
+  },
+  "dependencies": {
+    "@convex-dev/static-hosting": "^0.2.2",
+    "convex": "^1.51.0"
+  }
+}
