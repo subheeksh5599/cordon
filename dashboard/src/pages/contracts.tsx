@@ -9,7 +9,8 @@ export default function ContractsPage() {
   const L = DEPLOYMENTS.lasna!
   const O = DEPLOYMENTS.origin
   const rows: [string, number, string][] = [["CordonWatcher", L.chainId, L.watcher]]
-  if (O) rows.push(["Exchange hot wallet (demo)", O.chainId, O.hotWallet], ["Exchange cold wallet (allowlisted)", O.chainId, O.coldWallet], [`Drained token (${O.symbol})`, O.chainId, O.token])
+  if (DEPLOYMENTS.demo) rows.push(["Demo exchange (anyone can drain it)", DEPLOYMENTS.demo.chainId, DEPLOYMENTS.demo.exchange])
+  if (O) rows.push(["Exchange hot wallet (benchmark key)", O.chainId, O.hotWallet], ["Exchange cold wallet (allowlisted)", O.chainId, O.coldWallet], [`Drained token (${O.symbol})`, O.chainId, O.token])
   for (const m of DEPLOYMENTS.markets) {
     rows.push([`${m.label}: pool`, m.chainId, m.pool])
     if (m.gate) rows.push([`${m.label}: CordonGate`, m.chainId, m.gate])
