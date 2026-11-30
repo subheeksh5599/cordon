@@ -14,7 +14,7 @@ Each step lists what ships and what "done" means. A step is done only when its a
 | 8 | Replay script for the Oct 29 sequence at scale | `script/replay.sh` runs drain → attacker supply → attacker borrow, and shows the revert on guarded markets and success on the unguarded one | Done: every benchmark drain replays it |
 | 9 | Benchmark: at least 50 drains plus at least 50 honest transfers, interleaved | Raw JSON lines plus a generated summary committed; p50, p95, max, false alarms and race wins reported, failures included | Done: [results/summary.md](../results/summary.md) |
 | 10 | Keyless verify script | `script/verify-receipts.sh` re-reads every quoted tx from public RPCs and prints `N/N ok` | Done: `ops/verify.mjs` prints 405/405 ok, also in CI |
-| 11 | Incident page | Shows each incident as a timeline from chain data: drain, `react()`, each freeze, attacker attempt, lift; plus gate balances | Done: Incidents page, plus Run a drain at [cordon-eight.vercel.app/app](https://cordon-eight.vercel.app/app/#/drill) |
+| 11 | Incident page | Shows each incident as a timeline from chain data: drain, `react()`, each freeze, attacker attempt, lift; plus gate balances | Done: Incidents page, plus Run a drain at [impressive-narwhal-635.convex.site/app](https://impressive-narwhal-635.convex.site/app/#/drill) |
 | 12 | README moves to "live" | Every Live status row has a link; validation script passes; humanizer pass | Done |
 | 13 | Demo video under 3 minutes | Follows the beats in [PITCH.md](PITCH.md#demo-beats-under-3-minutes); every number on screen comes from the benchmark files | Next: recording |
 

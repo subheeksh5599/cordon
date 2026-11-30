@@ -4,7 +4,7 @@
 
 ### When an exchange wallet starts getting drained, Cordon closes the lending escape route on every chain, in seconds.
 
-**[Live site](https://cordon-eight.vercel.app)** · **[Dashboard](https://cordon-eight.vercel.app/app/)** · **[Run a drain](https://cordon-eight.vercel.app/app/#/drill)**
+**[Live site](https://impressive-narwhal-635.convex.site)** · **[Dashboard](https://impressive-narwhal-635.convex.site/app/)** · **[Run a drain](https://impressive-narwhal-635.convex.site/app/#/drill)**
 
 [![Stage](https://img.shields.io/badge/status-live%20on%20Lasna%20%C2%B7%20Base%20Sepolia%20%C2%B7%20Unichain%20Sepolia-16a34a)](#live-status)
 [![CI](https://github.com/subheeksh5599/cordon/actions/workflows/ci.yml/badge.svg)](https://github.com/subheeksh5599/cordon/actions/workflows/ci.yml)
@@ -40,7 +40,7 @@ DRAIN SEEN  →  ONE REACTION  →  EVERY CHAIN FROZEN      (seconds, not hours)
 | One-hop follow | Live | [experiments/live-checks.md](experiments/live-checks.md#3-one-hop-follow) |
 | Benchmark: 50 drains, 50 honest transfers | Done | [results/summary.md](results/summary.md): every market frozen p50 2 s, p95 3 s; 0 false freezes; 100/100 guarded borrows reverted |
 | Run a drain from the dashboard | Live | [Demo exchange](https://sepolia.basescan.org/address/0x514860Fb3f8212b9db751C2fFa5BDeBC9ece6E9C) anyone can drain; the **Run a drain** page follows the drain, the watcher and both freezes from chain logs, then tries the thief's borrow |
-| Landing and dashboard | Live at [cordon-eight.vercel.app](https://cordon-eight.vercel.app), reads the chains directly | [`site/`](site), [`dashboard/`](dashboard) |
+| Landing and dashboard | Live at [impressive-narwhal-635.convex.site](https://impressive-narwhal-635.convex.site), reads the chains directly | [`site/`](site), [`dashboard/`](dashboard) |
 | Demo video | Recording | link goes here when it's up |
 
 ## The 20-second pitch
@@ -220,6 +220,9 @@ cd ops && node verify.mjs
 
 # landing at / and dashboard at /app/
 npm run build && python3 -m http.server -d dist 8812
+
+# publish the same build on Convex static hosting (needs `npx convex login` once)
+cd hosting && npm install && npm run deploy
 ```
 
 ## Repository layout
@@ -234,6 +237,7 @@ npm run build && python3 -m http.server -d dist 8812
 | `ops/` | Deploy orchestration, seeding, drills, benchmark, summary and keyless verify |
 | `dashboard/` | The console at `/app/`, reading Lasna, Base Sepolia and Unichain Sepolia straight from the browser |
 | `site/` | The landing page at `/` |
+| `hosting/` | Convex static hosting for the built site, with `/app` mapped to the dashboard |
 | `scripts/assets/` | Generators for every piece of landing artwork that carries the product |
 
 ## Limitations
