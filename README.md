@@ -41,7 +41,7 @@ DRAIN SEEN  →  ONE REACTION  →  EVERY CHAIN FROZEN      (seconds, not hours)
 | Benchmark: 50 drains, 50 honest transfers | Done | [results/summary.md](results/summary.md): every market frozen p50 2 s, p95 3 s; 0 false freezes; 100/100 guarded borrows reverted |
 | Run a drain from the dashboard | Live | [Demo exchange](https://sepolia.basescan.org/address/0x514860Fb3f8212b9db751C2fFa5BDeBC9ece6E9C) anyone can drain; the **Run a drain** page follows the drain, the watcher and both freezes from chain logs, then tries the thief's borrow |
 | Landing and dashboard | Live at [cordon-eight.vercel.app](https://cordon-eight.vercel.app), reads the chains directly | [`site/`](site), [`dashboard/`](dashboard) |
-| Demo video | Not recorded | nothing yet |
+| Demo video | Recording | link goes here when it's up |
 
 ## The 20-second pitch
 
@@ -57,7 +57,7 @@ On Oct 29, 2026, $6.43B was drained from an exchange's hot wallets across 11 cha
 - [Architecture](#architecture)
 - [The freeze loop, step by step](#the-freeze-loop-step-by-step)
 - [Where the guarantee is enforced](#where-the-guarantee-is-enforced)
-- [What the benchmark measures](#what-the-benchmark-measures)
+- [Benchmark results](#benchmark-results)
 - [Who can do what](#who-can-do-what)
 - [Attack → test](#attack--test)
 - [Run it](#run-it)
@@ -86,7 +86,7 @@ On Oct 29, 2026 ([sources](docs/EVIDENCE.md#the-oct-29-theft)):
 | 21:01:35 | The USDT issuer freezes the attacker's main address, 37 minutes in |
 | 21:42–23:04 | The lending market's guardians freeze 175 reserves on 16 networks, by hand |
 
-The borrow landed **40 minutes before the first freeze**. Four days later a second exchange lost over $40M in plain transfers to fresh addresses across at least 10 chains ([source](docs/EVIDENCE.md#the-nov-2-incident)). This is a pattern, not a one-off.
+The borrow landed **40 minutes before the first freeze**. Four days later a second exchange lost over $40M in plain transfers to fresh addresses across at least 10 chains ([source](docs/EVIDENCE.md#the-nov-2-incident)). So Oct 29 wasn't a one-off.
 
 The lending market's own report says the attacker's position never put its lenders at risk, and I repeat that here. The harm is different: once stolen USDT becomes borrowed ETH, it's out of reach of the issuer's freeze.
 
@@ -170,7 +170,7 @@ Transfer logs cross from the origin chains into Lasna through Reactive's subscri
 - The thief's WETH borrow after the freeze: **100 of 100 reverted** on the guarded markets, **50 of 50 went through** on the unguarded one
 - `node ops/verify.mjs` re-reads every quoted transaction and contract deployment from public RPCs with no keys: **405/405 ok**
 
-Block timestamps are whole seconds and each chain keeps its own clock, so every figure is accurate to about a second; the Lasna step reading −1 s means Lasna stamped its block a second "before" Base's. In each run the thief's borrow is sent once the freezes have landed, so the race rows show what a borrow meets after Cordon acts.
+Block timestamps are whole seconds and each chain keeps its own clock, so every figure is accurate to about a second. When the Lasna step reads −1 s, Lasna stamped its block a second "before" Base's. In each run the thief's borrow is sent once the freezes have landed, so the race rows show what a borrow meets after Cordon acts.
 
 ### Method
 
@@ -243,7 +243,9 @@ npm run build && python3 -m http.server -d dist 8812
 - **A freeze also zeroes the frozen asset's LTV.** That's how the lending code freezes a reserve, and it's what the guardians did on Oct 29. Existing borrowers keep their positions and can repay, but can't borrow more against that asset until the freeze is lifted.
 - **Testnet markets, not the real one.** The demo runs the unmodified open-source lending code on testnets, with the gate given the emergency role. The real market would have to grant that role through its own governance.
 - **The hot wallets in the demo are ours.** A key-held wallet (the benchmark) and the public demo exchange (the dashboard) stand in for an exchange's hot wallets. The watcher treats them exactly as it would a real one.
-- **The demo exchange is public.** Anyone can drain it once every 180 s, and each drain spends the watcher's lREACT and the gates' gas. That's the price of an operable demo; a real deployment watches only real exchange wallets.
+- **The demo exchange is public.** Anyone can drain it once every 180 s, and each drain spends the watcher's lREACT and the gates' gas. That's the price of a demo anyone can run. A real deployment would watch only real exchange wallets.
+- **The failed-callback retry hasn't fired live.** No freeze callback failed in any live run, so the retry path is covered by `test_failedCallback_isRetriedOnceWithDoubleGas` only.
+- **The demo watch window is 60 s.** The contract default is 600 s. The testnet deploy uses 60 s so benchmark runs don't spill into each other.
 
 ## Documentation
 
@@ -252,11 +254,14 @@ npm run build && python3 -m http.server -d dist 8812
 | [docs/PITCH.md](docs/PITCH.md) | The full pitch: problem, mechanism, demo beats, scoring against the judging criteria |
 | [docs/DESIGN.md](docs/DESIGN.md) | Contracts, drain rule, freeze scope, roles, threat model, benchmark method |
 | [docs/EVIDENCE.md](docs/EVIDENCE.md) | Every figure with its source link, plus prior art |
-| [docs/BUILD.md](docs/BUILD.md) | Build order with acceptance criteria |
+| [docs/BUILD.md](docs/BUILD.md) | Build order with acceptance criteria and what's done |
+| [docs/DEPLOYMENTS.md](docs/DEPLOYMENTS.md) | Every deployed address, with explorer and Sourcify links |
+| [experiments/live-checks.md](experiments/live-checks.md) | The first live runs: wildcard subscription, emergency role, full loop, one-hop follow |
+| [results/summary.md](results/summary.md) | The benchmark summary, generated from [`results/bench.jsonl`](results/bench.jsonl) |
 
 ## Build plan
 
-The full list is in [docs/BUILD.md](docs/BUILD.md). In short: contracts and tests, deploy the lending markets, wire the watcher, replay the Oct 29 sequence, benchmark, incident page, video.
+The full list is in [docs/BUILD.md](docs/BUILD.md). Everything on it is done and live except the demo video.
 
 ## License
 
