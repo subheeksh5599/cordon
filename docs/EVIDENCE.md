@@ -12,6 +12,7 @@ All sources were opened and read on Nov 29, 2026.
 - [Lending market code](#lending-market-code)
 - [Reactive Network facts](#reactive-network-facts)
 - [Prior art](#prior-art)
+- [Our own measurements](#our-own-measurements)
 
 ## The Oct 29 theft
 
@@ -83,3 +84,17 @@ The testnet deployment is non-production use. Cordon's own code is MIT, and the 
 | Forta Attack Detector + OpenZeppelin Defender | Forta alert → Defender action calls `pause()` | Off-chain relayer key; Forta's own post describes it as an integration recipe, not a protocol |
 | Stablecoin issuer blacklists | Issuer freezes the thief's address | Only covers that issuer's coin, and only after the thief has used it |
 | Cross-chain circuit breakers on Reactive (other projects in the same field) | Pause a protocol's own contracts when its own funds or bridge are attacked | The trigger is the protocol's own state, not an outside exchange being drained |
+
+## Our own measurements
+
+Everything Cordon claims about itself comes from these files, and every hash in them can be re-read by anyone.
+
+| Claim | Source |
+|---|---|
+| 2 s median, 3 s worst from drain to every guarded market frozen (50 drains) | [results/summary.md](../results/summary.md), raw rows in [results/bench.jsonl](../results/bench.jsonl) |
+| 0 false freezes out of 50 honest transfers to the exchange's own wallet | same files |
+| 100 of 100 thief borrows refused on guarded markets, 50 of 50 paid out on the unguarded one | same files |
+| Wildcard subscription, emergency-role freeze, full loop and one-hop follow work live | [experiments/live-checks.md](../experiments/live-checks.md) |
+| Every address and its verification | [DEPLOYMENTS.md](DEPLOYMENTS.md) |
+| All 405 quoted transactions and deployments exist and succeeded as described | `cd ops && node verify.mjs` (also runs in CI) |
+
