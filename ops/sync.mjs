@@ -21,9 +21,12 @@ async function createdAt(chainId, address) {
 const d = deployments()
 const w = d["5318007-watcher"]
 const cfg = d["5318007-configured"]
-const out = { lasna: null, origin: null, markets: [] }
+const out = { lasna: null, origin: null, demo: null, markets: [] }
 if (w) out.lasna = { chainId: LASNA.id, watcher: w.watcher, owner: w.owner, fromBlock: await createdAt(LASNA.id, w.watcher) }
 if (cfg) out.origin = { chainId: cfg.originChainId, hotWallet: cfg.hotWallet, coldWallet: cfg.coldWallet, token: cfg.token, symbol: cfg.symbol, decimals: cfg.decimals, line: cfg.line }
+
+const demo = d["84532-demo-exchange"]
+if (demo) out.demo = { chainId: demo.chainId, exchange: demo.exchange, cooldown: demo.cooldown, drainAmount: String(demo.drainAmount), attacker: ACCOUNTS.attacker.address, fromBlock: await createdAt(demo.chainId, demo.exchange) }
 
 const gates = { [BASE.id]: d["84532-gate"], [UNI.id]: d["1301-gate"] }
 for (const key of ["84532-base-guarded", "1301-uni-guarded", "1301-uni-unguarded"]) {
@@ -44,4 +47,3 @@ for (const key of ["84532-base-guarded", "1301-uni-guarded", "1301-uni-unguarded
 const file = path.join(ROOT, "dashboard", "src", "data", "deployments.json")
 writeFileSync(file, JSON.stringify(out, null, 2) + "\n")
 console.log("sync: wrote", path.relative(ROOT, file), `(${out.markets.length} markets, watcher ${out.lasna ? "yes" : "no"})`)
-void ACCOUNTS

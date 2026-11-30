@@ -26,6 +26,7 @@ export type MarketDeployment = {
 export type Deployments = {
   lasna: { chainId: number; watcher: Address; owner: Address; fromBlock: number } | null
   origin: { chainId: number; hotWallet: Address; coldWallet: Address; token: Address; symbol: string; decimals: number; line: string } | null
+  demo?: { chainId: number; exchange: Address; cooldown: number; drainAmount: string; attacker: Address; fromBlock: number } | null
   markets: MarketDeployment[]
 }
 export const DEPLOYMENTS = deployments as unknown as Deployments
