@@ -11,7 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { useDrill } from "@/lib/drill"
+import { useDrill, walletMessage } from "@/lib/drill"
 import { client, CHAINS } from "@/lib/chain"
 import { short } from "@/lib/format"
 
@@ -38,7 +38,7 @@ function useBalance(account: Address | null) {
 }
 
 export function WalletButton() {
-  const { account, walletChain, hasWallet, wallets, walletName, connect, pick, restore, disconnect, switchToBase } = useDrill()
+  const { account, walletChain, hasWallet, wallets, walletName, walletError, connect, pick, restore, disconnect, switchToBase } = useDrill()
   const bal = useBalance(account)
   const [copied, setCopied] = React.useState(false)
   React.useEffect(() => {
@@ -93,8 +93,9 @@ export function WalletButton() {
         </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
+        {walletError && <p className="px-2 py-1.5 text-xs text-destructive">{walletError}</p>}
         {wrong && (
-          <DropdownMenuItem onClick={() => switchToBase()}>
+          <DropdownMenuItem onClick={() => switchToBase().catch((e) => useDrill.setState({ walletError: walletMessage(e) }))}>
             <ArrowLeftRight className="size-4" /> Switch to Base Sepolia
           </DropdownMenuItem>
         )}
