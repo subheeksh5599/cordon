@@ -8,6 +8,9 @@ import { createWalletClient, custom, parseAbi, parseAbiItem, toHex, type Address
 import { client, DEPLOYMENTS, CHAINS, useCordon } from "@/lib/chain"
 
 export const CONSOLE_URL = "http://127.0.0.1:8813"
+// The operator console only exists on the machine running ops/console.mjs. A public page must never call it:
+// browsers treat a public site reaching 127.0.0.1 as a local-network request and ask the visitor for permission.
+export const LOCAL_PAGE = typeof location !== "undefined" && /^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname)
 const BASE = 84532
 const LASNA = 5318007
 
@@ -44,6 +47,9 @@ type Drill = {
   account: Address | null
   walletChain: number | null
   hasWallet: boolean
+  walletName: string | null
+  wallets: { name: string; rdns: string; icon: string; uuid: string }[]
+  pick: (name: string) => Promise<void>
   readyAt: number
   running: string | null
   kind: "drain" | "rebalance" | null
@@ -93,9 +99,27 @@ async function findLog(chainId: number, address: Address, event: any, fromBlock:
   return null
 }
 
+// Providers announced through EIP-6963 (Phantom, MetaMask, Rabby, Coinbase…), newest preferred by name.
+type Announced = { info: { name: string; rdns: string; icon: string; uuid: string }; provider: any }
+const announced: Announced[] = []
+// Called once the store exists: wallets answer requestProvider synchronously.
+function discover() {
+  if (typeof window === "undefined") return
+  window.addEventListener("eip6963:announceProvider", (e: any) => {
+    if (!announced.some((a) => a.info.uuid === e.detail.info.uuid)) announced.push(e.detail)
+    useDrill.setState({ hasWallet: true, wallets: announced.map((a) => a.info) })
+  })
+  window.dispatchEvent(new Event("eip6963:requestProvider"))
+}
+export function provider(): any {
+  const w = window as any
+  const chosen = announced.find((a) => a.info.name === useDrill.getState().walletName) ?? announced[0]
+  return chosen?.provider ?? w.phantom?.ethereum ?? w.ethereum ?? null
+}
+
 let listening = false
 function listen() {
-  const eth = (window as any).ethereum
+  const eth = provider()
   if (!eth?.on || listening) return
   listening = true
   eth.on("accountsChanged", (a: Address[]) => useDrill.setState({ account: a[0] ?? null }))
@@ -109,7 +133,9 @@ export const useDrill = create<Drill>((set, get) => ({
   consoleRoles: null,
   account: null,
   walletChain: null,
-  hasWallet: typeof window !== "undefined" && !!(window as any).ethereum,
+  hasWallet: typeof window !== "undefined" && !!((window as any).phantom?.ethereum ?? (window as any).ethereum),
+  walletName: null,
+  wallets: [],
   readyAt: 0,
   running: null,
   kind: null,
@@ -127,6 +153,7 @@ export const useDrill = create<Drill>((set, get) => ({
         set({ readyAt: Number(r) * 1000 })
       } catch {}
     }
+    if (!LOCAL_PAGE) return set({ consoleUp: false, consoleRoles: null })
     try {
       const h = await consoleCall("/api/health")
       set({ consoleUp: true, consoleRoles: h.roles })
@@ -136,11 +163,12 @@ export const useDrill = create<Drill>((set, get) => ({
   },
 
   connect: async () => {
-    const eth = (window as any).ethereum
+    const eth = provider()
     if (!eth) return set({ error: "No browser wallet found. Install one to sign from this page." })
     try {
       const [a] = (await eth.request({ method: "eth_requestAccounts" })) as Address[]
       localStorage.removeItem("cordon:disconnected")
+      if (get().walletName) localStorage.setItem("cordon:wallet", get().walletName!)
       set({ account: a ?? null, error: null })
       listen()
       await get().switchToBase()
@@ -149,15 +177,24 @@ export const useDrill = create<Drill>((set, get) => ({
     }
   },
 
+  pick: async (name) => {
+    set({ walletName: name })
+    listening = false
+    await get().connect()
+  },
+
   // Reconnect silently on load if the site is already authorised (no prompt).
   restore: async () => {
-    const eth = (window as any).ethereum
+    const saved = localStorage.getItem("cordon:wallet")
+    if (saved) set({ walletName: saved })
+    await new Promise((r) => setTimeout(r, 300)) // give wallets time to announce
+    const eth = provider()
     if (!eth || localStorage.getItem("cordon:disconnected")) return
     try {
       const [a] = (await eth.request({ method: "eth_accounts" })) as Address[]
       const c = parseInt((await eth.request({ method: "eth_chainId" })) as string, 16)
       if (a) {
-        set({ account: a, walletChain: c })
+        set({ account: a, walletChain: c, walletName: get().walletName ?? announced[0]?.info.name ?? null })
         listen()
       }
     } catch {}
@@ -170,7 +207,7 @@ export const useDrill = create<Drill>((set, get) => ({
   },
 
   switchToBase: async () => {
-    const eth = (window as any).ethereum
+    const eth = provider()
     if (!eth) return
     try {
       await eth.request({ method: "wallet_switchEthereumChain", params: [{ chainId: toHex(BASE) }] })
@@ -209,7 +246,7 @@ export const useDrill = create<Drill>((set, get) => ({
         const r = await consoleCall(`/api/${kind}`, {})
         tx = r.steps[0].tx
       } else {
-        const eth = (window as any).ethereum
+        const eth = provider()
         const account = get().account
         if (!eth || !account) throw new Error("Connect a wallet first")
         if (get().walletChain !== BASE) await get().switchToBase()
@@ -317,3 +354,5 @@ export const useDrill = create<Drill>((set, get) => ({
     }
   },
 }))
+
+discover()
