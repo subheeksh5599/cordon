@@ -42,6 +42,8 @@ type Drill = {
   consoleUp: boolean | null
   consoleRoles: any
   account: Address | null
+  walletChain: number | null
+  hasWallet: boolean
   readyAt: number
   running: string | null
   kind: "drain" | "rebalance" | null
@@ -52,6 +54,9 @@ type Drill = {
   error: string | null
   probe: () => Promise<void>
   connect: () => Promise<void>
+  restore: () => Promise<void>
+  disconnect: () => void
+  switchToBase: () => Promise<void>
   run: (kind: "drain" | "rebalance", signer: Signer) => Promise<void>
   checkBorrow: (signer: Signer) => Promise<void>
   lift: () => Promise<void>
@@ -88,12 +93,23 @@ async function findLog(chainId: number, address: Address, event: any, fromBlock:
   return null
 }
 
+let listening = false
+function listen() {
+  const eth = (window as any).ethereum
+  if (!eth?.on || listening) return
+  listening = true
+  eth.on("accountsChanged", (a: Address[]) => useDrill.setState({ account: a[0] ?? null }))
+  eth.on("chainChanged", (c: string) => useDrill.setState({ walletChain: parseInt(c, 16) }))
+}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 export const useDrill = create<Drill>((set, get) => ({
   consoleUp: null,
   consoleRoles: null,
   account: null,
+  walletChain: null,
+  hasWallet: typeof window !== "undefined" && !!(window as any).ethereum,
   readyAt: 0,
   running: null,
   kind: null,
@@ -121,8 +137,41 @@ export const useDrill = create<Drill>((set, get) => ({
 
   connect: async () => {
     const eth = (window as any).ethereum
-    if (!eth) return set({ error: "No browser wallet found. Install one, or run the operator console on this machine." })
-    const [a] = (await eth.request({ method: "eth_requestAccounts" })) as Address[]
+    if (!eth) return set({ error: "No browser wallet found. Install one to sign from this page." })
+    try {
+      const [a] = (await eth.request({ method: "eth_requestAccounts" })) as Address[]
+      localStorage.removeItem("cordon:disconnected")
+      set({ account: a ?? null, error: null })
+      listen()
+      await get().switchToBase()
+    } catch (e: any) {
+      if (e?.code !== 4001) set({ error: e?.message ?? String(e) })
+    }
+  },
+
+  // Reconnect silently on load if the site is already authorised (no prompt).
+  restore: async () => {
+    const eth = (window as any).ethereum
+    if (!eth || localStorage.getItem("cordon:disconnected")) return
+    try {
+      const [a] = (await eth.request({ method: "eth_accounts" })) as Address[]
+      const c = parseInt((await eth.request({ method: "eth_chainId" })) as string, 16)
+      if (a) {
+        set({ account: a, walletChain: c })
+        listen()
+      }
+    } catch {}
+  },
+
+  // Wallets can't be disconnected from a page; forget the account here and stop auto-reconnecting.
+  disconnect: () => {
+    localStorage.setItem("cordon:disconnected", "1")
+    set({ account: null, walletChain: null })
+  },
+
+  switchToBase: async () => {
+    const eth = (window as any).ethereum
+    if (!eth) return
     try {
       await eth.request({ method: "wallet_switchEthereumChain", params: [{ chainId: toHex(BASE) }] })
     } catch (e: any) {
@@ -131,8 +180,9 @@ export const useDrill = create<Drill>((set, get) => ({
           method: "wallet_addEthereumChain",
           params: [{ chainId: toHex(BASE), chainName: "Base Sepolia", rpcUrls: [CHAINS[BASE].rpc], nativeCurrency: { name: "ETH", symbol: "ETH", decimals: 18 }, blockExplorerUrls: [CHAINS[BASE].explorer] }],
         })
+      else if (e?.code !== 4001) throw e
     }
-    set({ account: a, error: null })
+    set({ walletChain: parseInt((await eth.request({ method: "eth_chainId" })) as string, 16) })
   },
 
   run: async (kind, signer) => {
@@ -162,6 +212,7 @@ export const useDrill = create<Drill>((set, get) => ({
         const eth = (window as any).ethereum
         const account = get().account
         if (!eth || !account) throw new Error("Connect a wallet first")
+        if (get().walletChain !== BASE) await get().switchToBase()
         const w = createWalletClient({ account, chain: { id: BASE, name: "Base Sepolia", nativeCurrency: { name: "ETH", symbol: "ETH", decimals: 18 }, rpcUrls: { default: { http: [CHAINS[BASE].rpc] } } }, transport: custom(eth) })
         // Simulate first: a cooldown or an own-wallet refusal shows its name and nothing is signed.
         await client(BASE).simulateContract({ account, address: demo.exchange, abi: demoAbi, functionName: kind === "drain" ? "drain" : "rebalance", args: (kind === "drain" ? [account] : []) as any })
