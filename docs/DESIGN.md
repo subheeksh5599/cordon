@@ -56,6 +56,14 @@ Proxy addresses are from the network's own docs, linked in [EVIDENCE.md](EVIDENC
 
 The unmodified open-source lending protocol (v3.7), deployed by us on both testnets with test USDT, test USDC and WETH reserves. Two markets on Unichain Sepolia (one guarded, one not) and one guarded market on Base Sepolia.
 
+### `DemoExchange` (Base Sepolia, demo only)
+
+A stand-in exchange hot wallet holding tUSDT that anyone can call, so the loop can be run from the dashboard by
+whoever is watching. `drain(to)` sends 5,000,000 tUSDT to any address outside the exchange (a theft) and
+`rebalance()` sends 10,000,000 to the exchange's allowlisted cold wallet (normal business). One shared 180 s
+cooldown keeps the public from burning the watcher's funds. The watcher watches it exactly as it watches any hot
+wallet: by its outgoing `Transfer` logs. Nothing in Cordon knows it is a demo.
+
 ## The drain rule
 
 A transfer counts toward the window when **all** hold:
