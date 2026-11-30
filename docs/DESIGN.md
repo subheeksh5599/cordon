@@ -72,7 +72,7 @@ A transfer counts toward the window when **all** hold:
 2. `to` is not in `allow[chainId]`.
 3. The token has a configured `limit`. Unknown tokens are ignored, because junk tokens can emit any `Transfer` log.
 
-Trigger when the window sum for `(chainId, hotWallet, token)` reaches `limit[chainId][token]` within `WINDOW` seconds (default 600). A single transfer at or above the limit triggers at once.
+Trigger when the window sum for `(chainId, hotWallet, token)` reaches `limit[chainId][token]` within `WINDOW` seconds (default 600; the testnet deploy uses 60 so benchmark runs don't overlap). A single transfer at or above the limit triggers at once.
 
 Why amounts and not "% of balance": a reactive contract only sees logs and can't read the hot wallet's balance on the origin chain. A balance estimate built from events would drift. Fixed per-token lines are simple, public and checkable.
 
