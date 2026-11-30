@@ -16,7 +16,7 @@ Each step lists what ships and what "done" means. A step is done only when its a
 | 10 | Keyless verify script | `script/verify-receipts.sh` re-reads every quoted tx from public RPCs and prints `N/N ok` | Done: `ops/verify.mjs` prints 405/405 ok, also in CI |
 | 11 | Incident page | Shows each incident as a timeline from chain data: drain, `react()`, each freeze, attacker attempt, lift; plus gate balances | Done: Incidents page, plus Run a drain at [impressive-narwhal-635.convex.site/app](https://impressive-narwhal-635.convex.site/app/#/drill) |
 | 12 | README moves to "live" | Every Live status row has a link; validation script passes; humanizer pass | Done |
-| 13 | Demo video under 3 minutes | Follows the beats in [PITCH.md](PITCH.md#demo-beats-under-3-minutes); every number on screen comes from the benchmark files | Next: recording |
+| 13 | Demo video under 3 minutes | Follows the beats in [PITCH.md](PITCH.md#demo-beats-under-3-minutes); every number on screen comes from the benchmark files | Done: [https://youtu.be/17U3jS9WFvU](https://youtu.be/17U3jS9WFvU) |
 
 ## Keys
 

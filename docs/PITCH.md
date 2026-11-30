@@ -32,6 +32,8 @@ Take Reactive away and you need an off-chain indexer watching several chains, pl
 
 ## Demo beats (under 3 minutes)
 
+The recorded demo: [https://youtu.be/17U3jS9WFvU](https://youtu.be/17U3jS9WFvU).
+
 Everything in the video happens on the live site and the dashboard's **Run a drain** page, against the deployed contracts.
 
 1. **0:00** The landing page: the Oct 29 timeline in one screen. The borrow lands 34 minutes after the drain, and the last freeze lands 2 h 48 min after the first sign.
