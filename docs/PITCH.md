@@ -19,7 +19,7 @@ On Oct 29, 2026, the largest theft on record ($6.43B from exchange hot wallets o
 ## How Cordon works
 
 1. **Watch.** One reactive contract on Lasna follows the token transfers of a list of exchange hot wallets on several chains.
-2. **Decide.** It triggers when a hot wallet sends more than a set amount of a token, within ten minutes, to addresses outside the exchange's own wallet list.
+2. **Decide.** It triggers when a hot wallet sends more than a set amount of a token, within a short window (60 s on the testnets), to addresses outside the exchange's own wallet list.
 3. **Fan out.** One `react()` sends a freeze callback to every protected market on every chain, the attacked chain included.
 4. **Freeze narrowly.** Each market's gate freezes the drained token's reserve and the reserves of coins that can't be frozen (WETH and similar). Repay, withdraw and liquidation stay open, and every other reserve keeps working.
 5. **Follow one hop.** The receiving address is added to the watch list, so a second hop is caught and logged.
@@ -32,31 +32,32 @@ Take Reactive away and you need an off-chain indexer watching several chains, pl
 
 ## Demo beats (under 3 minutes)
 
-1. **0:00** The Oct 29 timeline in one screen: drain, borrow 34 minutes later, last freeze 2 h 48 min after the first sign.
-2. **0:20** Setup: an exchange hot wallet on Base Sepolia, guarded markets on Base Sepolia and Unichain Sepolia, and one unguarded market on Unichain Sepolia.
-3. **0:35** Honest move: the exchange sends 50M test USDT to its own cold wallet. Nothing freezes.
-4. **0:55** The drain: 5M test USDT to a fresh address. The watcher reacts on Lasna, and both guarded markets freeze. The screen shows the four transactions and the measured seconds.
-5. **1:25** The race: the attacker deposits USDT and tries to borrow WETH. It reverts on both guarded markets and succeeds on the unguarded one.
-6. **1:50** Still open: a borrower repays and a lender withdraws on the frozen market, and both work.
-7. **2:10** One hop: the thief forwards to a second wallet, and the incident page shows the path.
-8. **2:25** Benchmark table: p50, p95, false alarms out of the honest transfers, and races won.
-9. **2:45** The guardian lifts the freeze in one transaction.
+Everything in the video happens on the live site and the dashboard's **Run a drain** page, against the deployed contracts.
 
-## Scoring against the judging criteria
+1. **0:00** The landing page: the Oct 29 timeline in one screen. The borrow lands 34 minutes after the drain, and the last freeze lands 2 h 48 min after the first sign.
+2. **0:25** Run a drain: a demo exchange wallet on Base Sepolia, two guarded markets (Base Sepolia, Unichain Sepolia) and one unguarded market on Unichain Sepolia, all open.
+3. **0:35** The honest move: the exchange sends 10M test USDT to its own cold wallet. The watcher ignores it and nothing freezes.
+4. **0:55** The drain: 5M test USDT to an address the exchange has never paid. The page follows it across three chains: the drain on Base, `react()` on Lasna, then the freeze on each market, with seconds measured from block timestamps.
+5. **1:40** The thief tries to borrow WETH on all three markets. Both guarded markets revert with `ReserveFrozen`. The unguarded one pays out, which is what happened on Oct 29.
+6. **2:10** Benchmark page: 50 drains, p50 2 s and p95 3 s to every market frozen, 0 false freezes out of 50 honest transfers, 100 of 100 guarded borrows refused.
+7. **2:25** Incidents page: one incident as a timeline, every step linked to its transaction.
+8. **2:40** The guardian lifts the freeze from the page. There's no timer a thief could wait out.
 
-| Criterion (1–5) | Score | Why |
-|---|---|---|
-| Execution | 5 | Origin transfer → Lasna `react()` → freeze callbacks on two chains, all on-chain and benchmarked |
-| Integration | 5 | One log on one chain fans out to markets on several chains; the gate only obeys the reactive contract |
-| Usefulness | 4 | Tied to the largest theft on record and a nearly three-hour manual freeze; the benefit is a narrow, real one |
-| Craft | 5 | Unmodified lending code, a published benchmark including failures, a keyless verify script and a clear incident page |
+## How it meets the judging criteria
+
+| Criterion | What a judge can check |
+|---|---|
+| Execution | 50 benchmarked live drains, each with a `react()` on Lasna and a freeze callback on both chains. Every hash is in [`results/bench.jsonl`](../results/bench.jsonl), and `node ops/verify.mjs` re-reads all 405 transactions and deployments with no keys |
+| Integration | The watcher does all the deciding: one transfer log on Base becomes one `react()` that freezes markets on two chains. The gate obeys nothing but the callback proxy carrying the watcher's address |
+| Usefulness | It automates the exact freeze the guardians did by hand on Oct 29, which took 2 h 48 min. Measured here: 2 s at the median |
+| Craft | Unmodified lending code, 40 contract tests, a benchmark that keeps every run (failures included), a keyless verify script, CI, and a dashboard where anyone can run the loop |
 
 ## Honest limits
 
 - It doesn't stop the theft. It closes one exit.
 - The lending market in question says the Oct 29 position didn't put its lenders at risk. The harm Cordon targets is laundering: stolen USDT escaping the issuer's freeze.
 - Native coin transfers emit no event, so the watcher sees token drains only.
-- On testnets the hot wallet is ours. A real deployment needs a market's governance to grant the emergency role to the gate.
+- On testnets the hot wallets are ours, including the public demo exchange. A real deployment needs a market's governance to grant the emergency role to the gate.
 
 ## Day-one checks
 
