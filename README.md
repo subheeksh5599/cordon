@@ -4,6 +4,8 @@
 
 ### When an exchange wallet starts getting drained, Cordon closes the lending escape route on every chain, in seconds.
 
+**[Live site](https://cordon-eight.vercel.app)** · **[Dashboard](https://cordon-eight.vercel.app/app/)** · **[Run a drain](https://cordon-eight.vercel.app/app/#/drill)**
+
 [![Stage](https://img.shields.io/badge/status-live%20on%20Lasna%20%C2%B7%20Base%20Sepolia%20%C2%B7%20Unichain%20Sepolia-16a34a)](#live-status)
 [![CI](https://github.com/subheeksh5599/cordon/actions/workflows/ci.yml/badge.svg)](https://github.com/subheeksh5599/cordon/actions/workflows/ci.yml)
 [![Tests](https://img.shields.io/badge/forge%20tests-40%20passing-16a34a)](#attack--test)
@@ -38,7 +40,7 @@ DRAIN SEEN  →  ONE REACTION  →  EVERY CHAIN FROZEN      (seconds, not hours)
 | One-hop follow | Live | [experiments/live-checks.md](experiments/live-checks.md#3-one-hop-follow) |
 | Benchmark: 50 drains, 50 honest transfers | Done | [results/summary.md](results/summary.md): every market frozen p50 2 s, p95 3 s; 0 false freezes; 100/100 guarded borrows reverted |
 | Run a drain from the dashboard | Live | [Demo exchange](https://sepolia.basescan.org/address/0x514860Fb3f8212b9db751C2fFa5BDeBC9ece6E9C) anyone can drain; the **Run a drain** page follows the drain, the watcher and both freezes from chain logs, then tries the thief's borrow |
-| Landing and dashboard | Live data, no sample values | [`site/`](site), [`dashboard/`](dashboard) |
+| Landing and dashboard | Live at [cordon-eight.vercel.app](https://cordon-eight.vercel.app), reads the chains directly | [`site/`](site), [`dashboard/`](dashboard) |
 | Demo video | Not recorded | nothing yet |
 
 ## The 20-second pitch
