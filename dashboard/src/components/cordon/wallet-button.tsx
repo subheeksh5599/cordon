@@ -38,24 +38,45 @@ function useBalance(account: Address | null) {
 }
 
 export function WalletButton() {
-  const { account, walletChain, hasWallet, connect, restore, disconnect, switchToBase } = useDrill()
+  const { account, walletChain, hasWallet, wallets, walletName, connect, pick, restore, disconnect, switchToBase } = useDrill()
   const bal = useBalance(account)
   const [copied, setCopied] = React.useState(false)
   React.useEffect(() => {
     restore()
   }, [])
 
-  if (!account)
+  if (!account) {
+    if (!hasWallet)
+      return (
+        <Button size="sm" variant="outline" onClick={() => window.open("https://ethereum.org/wallets/find-wallet/", "_blank", "noopener")}>
+          <Wallet className="size-4" /> Get a wallet
+        </Button>
+      )
+    if (wallets.length < 2)
+      return (
+        <Button size="sm" variant="outline" onClick={() => (wallets[0] ? pick(wallets[0].name) : connect())}>
+          {wallets[0] ? <img src={wallets[0].icon} alt="" className="size-4 rounded-sm" /> : <Wallet className="size-4" />}
+          Connect wallet
+        </Button>
+      )
     return (
-      <Button
-        size="sm"
-        variant="outline"
-        onClick={() => (hasWallet ? connect() : window.open("https://ethereum.org/wallets/find-wallet/", "_blank", "noopener"))}
-      >
-        <Wallet className="size-4" />
-        {hasWallet ? "Connect wallet" : "Get a wallet"}
-      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button size="sm" variant="outline" />}>
+          <Wallet className="size-4" /> Connect wallet
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-56">
+          <DropdownMenuGroup>
+            <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Choose a wallet</DropdownMenuLabel>
+          </DropdownMenuGroup>
+          {wallets.map((x) => (
+            <DropdownMenuItem key={x.uuid} onClick={() => pick(x.name)}>
+              <img src={x.icon} alt="" className="size-4 rounded-sm" /> {x.name}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
     )
+  }
 
   const wrong = walletChain !== BASE
   return (
@@ -68,7 +89,7 @@ export function WalletButton() {
       <DropdownMenuContent align="end" className="w-60">
         <DropdownMenuGroup>
         <DropdownMenuLabel className="num text-xs font-normal text-muted-foreground">
-          {wrong ? `Wrong network (chain ${walletChain ?? "?"})` : `Base Sepolia · ${bal ?? "…"} ETH`}
+          {walletName ? `${walletName} · ` : ""}{wrong ? `wrong network (chain ${walletChain ?? "?"})` : `Base Sepolia · ${bal ?? "…"} ETH`}
         </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
