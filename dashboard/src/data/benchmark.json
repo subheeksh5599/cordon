@@ -1,8 +1,50 @@
 {
-  "runs": 0,
-  "note": "not run yet",
-  "generatedFrom": null,
-  "drains": null,
-  "honest": null,
-  "races": null
+  "runs": 100,
+  "generatedFrom": "results/bench.jsonl",
+  "drains": {
+    "n": 50,
+    "missed": 0,
+    "perChain": {
+      "Lasna react()": {
+        "n": 50,
+        "min": -1000,
+        "p50": -1000,
+        "p95": 0,
+        "max": 0
+      },
+      "Base Sepolia frozen": {
+        "n": 50,
+        "min": 0,
+        "p50": 1000,
+        "p95": 2000,
+        "max": 2000
+      },
+      "Unichain Sepolia frozen": {
+        "n": 50,
+        "min": 2000,
+        "p50": 2000,
+        "p95": 3000,
+        "max": 3000
+      }
+    },
+    "allFrozen": {
+      "n": 50,
+      "min": 2000,
+      "p50": 2000,
+      "p95": 3000,
+      "max": 3000
+    }
+  },
+  "honest": {
+    "n": 50,
+    "detected": 0,
+    "falseFreezes": 0
+  },
+  "races": {
+    "n": 50,
+    "guardedBlocked": 100,
+    "guardedTried": 100,
+    "unguardedWon": 50
+  },
+  "note": "Block timestamps are whole seconds and each chain keeps its own clock, so each delay is accurate to about one second; a react() can even show a timestamp before the drain's."
 }
