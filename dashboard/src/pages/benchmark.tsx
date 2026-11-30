@@ -1,6 +1,6 @@
 import { BaseLayout } from "@/components/layouts/base-layout"
 import { Section, Empty, Kv } from "@/components/cordon/parts"
-import { secs } from "@/lib/format"
+import { after } from "@/lib/format"
 import bench from "@/data/benchmark.json"
 
 type Dist = { n: number; p50: number; p95: number; max: number; min: number }
@@ -28,12 +28,15 @@ export default function BenchmarkPage() {
                   ["Honest large transfers", String(b.honest.n)],
                   ["Freezes caused by them", String(b.honest.falseFreezes)],
                   ["Drains that never froze every market", String(b.drains.missed)],
-                  ["Attacker borrows blocked on guarded markets", `${b.races.guardedBlocked} / ${b.races.n}`],
+                  ["Attacker borrows blocked on guarded markets", `${b.races.guardedBlocked} / ${b.races.guardedTried ?? b.races.n * 2}`],
                   ["Attacker borrows that went through on the unguarded market", `${b.races.unguardedWon} / ${b.races.n}`],
                 ]}
               />
             </Section>
-            <p className="text-xs text-muted-foreground lg:col-span-2">Generated from {b.generatedFrom}. Every run, including failures, is in that file.</p>
+            <p className="text-xs text-muted-foreground lg:col-span-2">
+              Generated from {b.generatedFrom}. Every run, including failures, is in that file. {b.note} The attacker tries its borrow once the freezes
+              have landed (or the timeout passes), on all three markets, so each race shows what a borrow meets after Cordon acts.
+            </p>
           </>
         )}
       </div>
@@ -52,9 +55,9 @@ function DistTable({ rows }: { rows: [string, Dist][] }) {
           {rows.map(([k, d]) => (
             <tr key={k} className="border-t">
               <td className="py-2">{k}</td>
-              <td className="num text-right">{secs(d.p50)}</td>
-              <td className="num text-right">{secs(d.p95)}</td>
-              <td className="num text-right">{secs(d.max)}</td>
+              <td className="num text-right">{after(d.p50)}</td>
+              <td className="num text-right">{after(d.p95)}</td>
+              <td className="num text-right">{after(d.max)}</td>
             </tr>
           ))}
         </tbody>
