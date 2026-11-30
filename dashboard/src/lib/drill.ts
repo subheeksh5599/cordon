@@ -4,7 +4,7 @@
 //  - "your wallet": the visitor's injected wallet sends the drain itself
 // Whatever signs, every step after the drain is read from the chains by the page.
 import { create } from "zustand"
-import { createWalletClient, custom, parseAbi, parseAbiItem, toHex, type Address, type Hex } from "viem"
+import { encodeFunctionData, parseAbi, parseAbiItem, toHex, type Address, type Hex } from "viem"
 import { client, DEPLOYMENTS, CHAINS, useCordon } from "@/lib/chain"
 
 export const CONSOLE_URL = "http://127.0.0.1:8813"
@@ -69,17 +69,21 @@ type Drill = {
   lift: () => Promise<void>
 }
 
-// Turn wallet errors into something a visitor can act on. Phantom only exposes Base Sepolia in Testnet Mode, and
-// answers a switch to it with 4100 "not authorized" when Testnet Mode is off.
-export function walletMessage(e: any): string {
-  const code = e?.code ?? e?.cause?.code
+// Turn wallet errors into something a visitor can act on. 4100 means "this site isn't authorised for that": with
+// Phantom it's usually Base Sepolia hidden behind Testnet Mode; with MetaMask it's an account the site isn't
+// connected to. `during` says which call failed so the message points at the right fix.
+export function walletMessage(e: any, during: "switch" | "send" | "connect" = "connect"): string {
+  const code = e?.code ?? e?.cause?.code ?? e?.cause?.cause?.code
   const name = useDrill.getState().walletName ?? ""
-  const phantom = /phantom/i.test(name) || !!(window as any).phantom?.ethereum?.isPhantom
-  if (code === 4001) return "You declined the request in your wallet."
-  if (code === 4100 || code === 4902 || /not been authorized|unrecognized chain|unsupported chain/i.test(String(e?.message)))
+  const phantom = /phantom/i.test(name)
+  const unauthorised = code === 4100 || /not been authorized/i.test(String(e?.message ?? e?.details))
+  if (code === 4001 || /user rejected|user denied/i.test(String(e?.message))) return "You declined the request in your wallet."
+  if (during === "switch" && (unauthorised || code === 4902 || /unrecognized chain|unsupported chain/i.test(String(e?.message))))
     return phantom
       ? "Phantom only shows Base Sepolia in Testnet Mode. In Phantom: Settings → Developer Settings → turn on Testnet Mode, then try again."
-      : "Your wallet refused Base Sepolia. Add or switch to Base Sepolia (chain 84532) in the wallet, then try again."
+      : `${name || "Your wallet"} refused to switch to Base Sepolia (chain 84532). Switch to it in the wallet, then try again.`
+  if (unauthorised)
+    return `${name || "Your wallet"} hasn't connected this site to the account it was asked to sign with. Open the wallet, connect this site to your account, and try again.`
   return e?.shortMessage ?? e?.message ?? String(e)
 }
 
@@ -87,7 +91,7 @@ const errName = (e: any): string => {
   const n = e?.cause?.data?.errorName ?? e?.data?.errorName ?? e?.cause?.cause?.data?.errorName
   if (n) return n
   const m = String(e?.shortMessage ?? e?.message ?? e).match(/reverted with the following reason:\s*(.+)/)
-  return m ? m[1] : e?.shortMessage ?? String(e)
+  return m ? m[1] : e?.shortMessage ?? e?.message ?? String(e)
 }
 
 async function consoleCall(path: string, body?: unknown) {
@@ -126,19 +130,45 @@ function discover() {
   })
   window.dispatchEvent(new Event("eip6963:requestProvider"))
 }
-export function provider(): any {
+// The provider an account came from. Every later request goes to the same object: asking a different wallet
+// (Phantom and MetaMask both inject) to sign for that account is exactly what MetaMask rejects with 4100.
+let active: any = null
+function chooseProvider(): any {
   const w = window as any
-  const chosen = announced.find((a) => a.info.name === useDrill.getState().walletName) ?? announced[0]
-  return chosen?.provider ?? w.phantom?.ethereum ?? w.ethereum ?? null
+  const name = useDrill.getState().walletName
+  const chosen = (name && announced.find((a) => a.info.name === name)) || announced[0]
+  return chosen?.provider ?? w.ethereum ?? w.phantom?.ethereum ?? null
+}
+export function provider(): any {
+  return active ?? chooseProvider()
 }
 
-let listening = false
-function listen() {
-  const eth = provider()
-  if (!eth?.on || listening) return
-  listening = true
-  eth.on("accountsChanged", (a: Address[]) => useDrill.setState({ account: a[0] ?? null }))
-  eth.on("chainChanged", (c: string) => useDrill.setState({ walletChain: parseInt(c, 16), ...(parseInt(c, 16) === BASE ? { walletError: null } : {}) }))
+let listeningOn: any = null
+function listen(eth: any) {
+  if (!eth?.on || listeningOn === eth) return
+  if (listeningOn?.removeListener) {
+    listeningOn.removeListener("accountsChanged", onAccounts)
+    listeningOn.removeListener("chainChanged", onChain)
+  }
+  listeningOn = eth
+  eth.on("accountsChanged", onAccounts)
+  eth.on("chainChanged", onChain)
+}
+function onAccounts(a: Address[]) {
+  useDrill.setState({ account: a[0] ?? null })
+}
+function onChain(c: string) {
+  const id = parseInt(c, 16)
+  useDrill.setState({ walletChain: id, ...(id === BASE ? { walletError: null } : {}) })
+}
+
+// The account the wallet will actually sign with right now; asks for access again if the site lost it.
+async function signingAccount(eth: any): Promise<Address> {
+  let [a] = (await eth.request({ method: "eth_accounts" })) as Address[]
+  if (!a) [a] = (await eth.request({ method: "eth_requestAccounts" })) as Address[]
+  if (!a) throw new Error("The wallet returned no account")
+  useDrill.setState({ account: a })
+  return a
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -148,7 +178,7 @@ export const useDrill = create<Drill>((set, get) => ({
   consoleRoles: null,
   account: null,
   walletChain: null,
-  hasWallet: typeof window !== "undefined" && !!((window as any).phantom?.ethereum ?? (window as any).ethereum),
+  hasWallet: typeof window !== "undefined" && !!((window as any).ethereum ?? (window as any).phantom?.ethereum),
   walletName: null,
   walletError: null,
   wallets: [],
@@ -179,24 +209,26 @@ export const useDrill = create<Drill>((set, get) => ({
   },
 
   connect: async () => {
-    const eth = provider()
-    if (!eth) return set({ error: "No browser wallet found. Install one to sign from this page." })
+    const eth = chooseProvider()
+    if (!eth) return set({ walletError: "No browser wallet found. Install one to sign from this page." })
     try {
       const [a] = (await eth.request({ method: "eth_requestAccounts" })) as Address[]
+      active = eth
       localStorage.removeItem("cordon:disconnected")
-      if (get().walletName) localStorage.setItem("cordon:wallet", get().walletName!)
-      set({ account: a ?? null, error: null, walletError: null })
-      listen()
+      const name = get().walletName ?? announced.find((x) => x.provider === eth)?.info.name ?? null
+      if (name) localStorage.setItem("cordon:wallet", name)
+      set({ account: a ?? null, walletName: name, error: null, walletError: null })
+      listen(eth)
       set({ walletChain: parseInt((await eth.request({ method: "eth_chainId" })) as string, 16) })
-      if (get().walletChain !== BASE) await get().switchToBase().catch((e) => set({ walletError: walletMessage(e) }))
+      if (get().walletChain !== BASE) await get().switchToBase().catch((e) => set({ walletError: walletMessage(e, "switch") }))
     } catch (e: any) {
-      set({ walletError: walletMessage(e) })
+      set({ walletError: walletMessage(e, "connect") })
     }
   },
 
   pick: async (name) => {
+    active = null
     set({ walletName: name })
-    listening = false
     await get().connect()
   },
 
@@ -204,22 +236,24 @@ export const useDrill = create<Drill>((set, get) => ({
   restore: async () => {
     const saved = localStorage.getItem("cordon:wallet")
     if (saved) set({ walletName: saved })
-    await new Promise((r) => setTimeout(r, 300)) // give wallets time to announce
-    const eth = provider()
-    if (!eth || localStorage.getItem("cordon:disconnected")) return
+    await new Promise((r) => setTimeout(r, 400)) // give wallets time to announce
+    if (localStorage.getItem("cordon:disconnected")) return
+    const eth = chooseProvider()
+    if (!eth) return
     try {
       const [a] = (await eth.request({ method: "eth_accounts" })) as Address[]
+      if (!a) return
+      active = eth
       const c = parseInt((await eth.request({ method: "eth_chainId" })) as string, 16)
-      if (a) {
-        set({ account: a, walletChain: c, walletName: get().walletName ?? announced[0]?.info.name ?? null })
-        listen()
-      }
+      set({ account: a, walletChain: c, walletName: get().walletName ?? announced.find((x) => x.provider === eth)?.info.name ?? null })
+      listen(eth)
     } catch {}
   },
 
   // Wallets can't be disconnected from a page; forget the account here and stop auto-reconnecting.
   disconnect: () => {
     localStorage.setItem("cordon:disconnected", "1")
+    active = null
     set({ account: null, walletChain: null, walletError: null })
   },
 
@@ -264,19 +298,33 @@ export const useDrill = create<Drill>((set, get) => ({
         tx = r.steps[0].tx
       } else {
         const eth = provider()
-        const account = get().account
-        if (!eth || !account) throw new Error("Connect a wallet first")
-        if (get().walletChain !== BASE) {
+        if (!eth || !get().account) throw new Error("Connect a wallet first (top right)")
+        try {
+          await get().switchToBase()
+        } catch (e) {
+          throw new Error(walletMessage(e, "switch"))
+        }
+        const fn = kind === "drain" ? "drain" : "rebalance"
+        const send = async () => {
+          const account = await signingAccount(eth)
+          // Simulate first: a cooldown or an own-wallet refusal shows its name and nothing is signed.
+          await client(BASE).simulateContract({ account, address: demo.exchange, abi: demoAbi, functionName: fn, args: (fn === "drain" ? [account] : []) as any })
+          const data = encodeFunctionData({ abi: demoAbi, functionName: fn, args: (fn === "drain" ? [account] : []) as any })
+          return (await eth.request({ method: "eth_sendTransaction", params: [{ from: account, to: demo.exchange, data }] })) as Hex
+        }
+        try {
+          tx = await send()
+        } catch (e: any) {
+          const code = e?.code ?? e?.cause?.code
+          if (code !== 4100) throw e.code ? new Error(walletMessage(e, "send")) : e
+          // The site lost access to that account: ask once more, then retry with whatever account the wallet grants.
+          await eth.request({ method: "wallet_requestPermissions", params: [{ eth_accounts: {} }] }).catch(() => eth.request({ method: "eth_requestAccounts" }))
           try {
-            await get().switchToBase()
-          } catch (e) {
-            throw new Error(walletMessage(e))
+            tx = await send()
+          } catch (e2: any) {
+            throw new Error(walletMessage(e2, "send"))
           }
         }
-        const w = createWalletClient({ account, chain: { id: BASE, name: "Base Sepolia", nativeCurrency: { name: "ETH", symbol: "ETH", decimals: 18 }, rpcUrls: { default: { http: [CHAINS[BASE].rpc] } } }, transport: custom(eth) })
-        // Simulate first: a cooldown or an own-wallet refusal shows its name and nothing is signed.
-        await client(BASE).simulateContract({ account, address: demo.exchange, abi: demoAbi, functionName: kind === "drain" ? "drain" : "rebalance", args: (kind === "drain" ? [account] : []) as any })
-        tx = (await w.writeContract({ address: demo.exchange, abi: demoAbi, functionName: kind === "drain" ? "drain" : "rebalance", args: (kind === "drain" ? [account] : []) as any })) as Hex
       }
       const rc = await client(BASE).waitForTransactionReceipt({ hash: tx })
       const originAt = Number((await client(BASE).getBlock({ blockNumber: rc.blockNumber })).timestamp) * 1000

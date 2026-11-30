@@ -95,7 +95,7 @@ export function WalletButton() {
         <DropdownMenuSeparator />
         {walletError && <p className="px-2 py-1.5 text-xs text-destructive">{walletError}</p>}
         {wrong && (
-          <DropdownMenuItem onClick={() => switchToBase().catch((e) => useDrill.setState({ walletError: walletMessage(e) }))}>
+          <DropdownMenuItem onClick={() => switchToBase().catch((e) => useDrill.setState({ walletError: walletMessage(e, "switch") }))}>
             <ArrowLeftRight className="size-4" /> Switch to Base Sepolia
           </DropdownMenuItem>
         )}
