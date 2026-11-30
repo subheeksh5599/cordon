@@ -4,7 +4,7 @@
 
 ### When an exchange wallet starts getting drained, Cordon closes the lending escape route on every chain, in seconds.
 
-**[Live site](https://impressive-narwhal-635.convex.site)** · **[Dashboard](https://impressive-narwhal-635.convex.site/app/)** · **[Run a drain](https://impressive-narwhal-635.convex.site/app/#/drill)**
+**[Demo video](https://youtu.be/17U3jS9WFvU)** · **[Live site](https://impressive-narwhal-635.convex.site)** · **[Dashboard](https://impressive-narwhal-635.convex.site/app/)** · **[Run a drain](https://impressive-narwhal-635.convex.site/app/#/drill)**
 
 [![Stage](https://img.shields.io/badge/status-live%20on%20Lasna%20%C2%B7%20Base%20Sepolia%20%C2%B7%20Unichain%20Sepolia-16a34a)](#live-status)
 [![CI](https://github.com/subheeksh5599/cordon/actions/workflows/ci.yml/badge.svg)](https://github.com/subheeksh5599/cordon/actions/workflows/ci.yml)
@@ -28,6 +28,12 @@ Thieves who drain an exchange have a problem: most stolen dollars are stablecoin
 DRAIN SEEN  →  ONE REACTION  →  EVERY CHAIN FROZEN      (seconds, not hours)
 ```
 
+## Demo video
+
+[![Cordon demo: a drain on Base Sepolia freezes lending markets on Base and Unichain in about 2 seconds](site/static/images/6R8aNZPKF0dsZXvptpAfjjpWzk.png)](https://youtu.be/17U3jS9WFvU)
+
+**[Watch on YouTube](https://youtu.be/17U3jS9WFvU)** (2:35). A drain on Base Sepolia, the watcher reacting on Lasna, both guarded markets freezing, the thief's borrow refused, then every incident, market and rule read live from the chains.
+
 ## Live status
 
 | Surface | Status | The evidence |
@@ -41,7 +47,7 @@ DRAIN SEEN  →  ONE REACTION  →  EVERY CHAIN FROZEN      (seconds, not hours)
 | Benchmark: 50 drains, 50 honest transfers | Done | [results/summary.md](results/summary.md): every market frozen p50 2 s, p95 3 s; 0 false freezes; 100/100 guarded borrows reverted |
 | Run a drain from the dashboard | Live | [Demo exchange](https://sepolia.basescan.org/address/0x514860Fb3f8212b9db751C2fFa5BDeBC9ece6E9C) anyone can drain; the **Run a drain** page follows the drain, the watcher and both freezes from chain logs, then tries the thief's borrow |
 | Landing and dashboard | Live at [impressive-narwhal-635.convex.site](https://impressive-narwhal-635.convex.site), reads the chains directly | [`site/`](site), [`dashboard/`](dashboard) |
-| Demo video | Recording | link goes here when it's up |
+| Demo video | Up | [https://youtu.be/17U3jS9WFvU](https://youtu.be/17U3jS9WFvU), 2:35 |
 
 ## The 20-second pitch
 
@@ -49,6 +55,7 @@ On Oct 29, 2026, $6.43B was drained from an exchange's hot wallets across 11 cha
 
 ## Table of contents
 
+- [Demo video](#demo-video)
 - [Live status](#live-status)
 - [The 20-second pitch](#the-20-second-pitch)
 - [Without Reactive, there is no Cordon](#without-reactive-there-is-no-cordon)
@@ -279,7 +286,7 @@ cd hosting && npm install && npm run deploy
 
 ## Build plan
 
-The full list is in [docs/BUILD.md](docs/BUILD.md). Everything on it is done and live except the demo video.
+The full list is in [docs/BUILD.md](docs/BUILD.md). Everything on it is done and live, including the demo video.
 
 ## License
 
