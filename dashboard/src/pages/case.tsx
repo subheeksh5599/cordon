@@ -30,7 +30,7 @@ export default function CasePage() {
               ["Main drain to the $44.6M borrow", "34 min"],
               ["Borrow to the first freeze", "about 40 min"],
               ["First sign to the last freeze", "2 h 48 min"],
-              ["Cordon, drain to every market frozen", "seconds, see Benchmark"],
+              ["Cordon, drain to every market frozen", "2 s median, 3 s worst, over 50 live drains"],
             ]}
           />
           <p className="mt-4 text-xs text-muted-foreground">
