@@ -99,7 +99,7 @@ export default function DrillPage() {
 
           <Section title="The thief tries to borrow WETH" hint={d.consoleUp ? "Real borrow transactions from the thief's key, on all three markets." : "Each market answers what the thief's borrow would do right now."}>
             <div className="flex flex-wrap items-center gap-2">
-              <Button variant="outline" disabled={!!d.running || !signer} onClick={() => signer && d.checkBorrow(signer)}>
+              <Button variant="outline" disabled={!!d.running} onClick={() => d.checkBorrow(signer ?? "wallet")}>
                 {d.running === "borrow" ? <Loader2 className="size-4 animate-spin" /> : null}
                 Try the borrow
               </Button>
