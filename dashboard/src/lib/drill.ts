@@ -48,6 +48,7 @@ type Drill = {
   walletChain: number | null
   hasWallet: boolean
   walletName: string | null
+  walletError: string | null
   wallets: { name: string; rdns: string; icon: string; uuid: string }[]
   pick: (name: string) => Promise<void>
   readyAt: number
@@ -66,6 +67,20 @@ type Drill = {
   run: (kind: "drain" | "rebalance", signer: Signer) => Promise<void>
   checkBorrow: (signer: Signer) => Promise<void>
   lift: () => Promise<void>
+}
+
+// Turn wallet errors into something a visitor can act on. Phantom only exposes Base Sepolia in Testnet Mode, and
+// answers a switch to it with 4100 "not authorized" when Testnet Mode is off.
+export function walletMessage(e: any): string {
+  const code = e?.code ?? e?.cause?.code
+  const name = useDrill.getState().walletName ?? ""
+  const phantom = /phantom/i.test(name) || !!(window as any).phantom?.ethereum?.isPhantom
+  if (code === 4001) return "You declined the request in your wallet."
+  if (code === 4100 || code === 4902 || /not been authorized|unrecognized chain|unsupported chain/i.test(String(e?.message)))
+    return phantom
+      ? "Phantom only shows Base Sepolia in Testnet Mode. In Phantom: Settings → Developer Settings → turn on Testnet Mode, then try again."
+      : "Your wallet refused Base Sepolia. Add or switch to Base Sepolia (chain 84532) in the wallet, then try again."
+  return e?.shortMessage ?? e?.message ?? String(e)
 }
 
 const errName = (e: any): string => {
@@ -123,7 +138,7 @@ function listen() {
   if (!eth?.on || listening) return
   listening = true
   eth.on("accountsChanged", (a: Address[]) => useDrill.setState({ account: a[0] ?? null }))
-  eth.on("chainChanged", (c: string) => useDrill.setState({ walletChain: parseInt(c, 16) }))
+  eth.on("chainChanged", (c: string) => useDrill.setState({ walletChain: parseInt(c, 16), ...(parseInt(c, 16) === BASE ? { walletError: null } : {}) }))
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -135,6 +150,7 @@ export const useDrill = create<Drill>((set, get) => ({
   walletChain: null,
   hasWallet: typeof window !== "undefined" && !!((window as any).phantom?.ethereum ?? (window as any).ethereum),
   walletName: null,
+  walletError: null,
   wallets: [],
   readyAt: 0,
   running: null,
@@ -169,11 +185,12 @@ export const useDrill = create<Drill>((set, get) => ({
       const [a] = (await eth.request({ method: "eth_requestAccounts" })) as Address[]
       localStorage.removeItem("cordon:disconnected")
       if (get().walletName) localStorage.setItem("cordon:wallet", get().walletName!)
-      set({ account: a ?? null, error: null })
+      set({ account: a ?? null, error: null, walletError: null })
       listen()
-      await get().switchToBase()
+      set({ walletChain: parseInt((await eth.request({ method: "eth_chainId" })) as string, 16) })
+      if (get().walletChain !== BASE) await get().switchToBase().catch((e) => set({ walletError: walletMessage(e) }))
     } catch (e: any) {
-      if (e?.code !== 4001) set({ error: e?.message ?? String(e) })
+      set({ walletError: walletMessage(e) })
     }
   },
 
@@ -203,7 +220,7 @@ export const useDrill = create<Drill>((set, get) => ({
   // Wallets can't be disconnected from a page; forget the account here and stop auto-reconnecting.
   disconnect: () => {
     localStorage.setItem("cordon:disconnected", "1")
-    set({ account: null, walletChain: null })
+    set({ account: null, walletChain: null, walletError: null })
   },
 
   switchToBase: async () => {
@@ -212,14 +229,14 @@ export const useDrill = create<Drill>((set, get) => ({
     try {
       await eth.request({ method: "wallet_switchEthereumChain", params: [{ chainId: toHex(BASE) }] })
     } catch (e: any) {
-      if (e?.code === 4902)
-        await eth.request({
-          method: "wallet_addEthereumChain",
-          params: [{ chainId: toHex(BASE), chainName: "Base Sepolia", rpcUrls: [CHAINS[BASE].rpc], nativeCurrency: { name: "ETH", symbol: "ETH", decimals: 18 }, blockExplorerUrls: [CHAINS[BASE].explorer] }],
-        })
-      else if (e?.code !== 4001) throw e
+      // Only wallets that say the chain is unknown get an add request; Phantom doesn't support adding chains.
+      if (e?.code !== 4902) throw e
+      await eth.request({
+        method: "wallet_addEthereumChain",
+        params: [{ chainId: toHex(BASE), chainName: "Base Sepolia", rpcUrls: [CHAINS[BASE].rpc], nativeCurrency: { name: "ETH", symbol: "ETH", decimals: 18 }, blockExplorerUrls: [CHAINS[BASE].explorer] }],
+      })
     }
-    set({ walletChain: parseInt((await eth.request({ method: "eth_chainId" })) as string, 16) })
+    set({ walletChain: parseInt((await eth.request({ method: "eth_chainId" })) as string, 16), walletError: null })
   },
 
   run: async (kind, signer) => {
@@ -249,7 +266,13 @@ export const useDrill = create<Drill>((set, get) => ({
         const eth = provider()
         const account = get().account
         if (!eth || !account) throw new Error("Connect a wallet first")
-        if (get().walletChain !== BASE) await get().switchToBase()
+        if (get().walletChain !== BASE) {
+          try {
+            await get().switchToBase()
+          } catch (e) {
+            throw new Error(walletMessage(e))
+          }
+        }
         const w = createWalletClient({ account, chain: { id: BASE, name: "Base Sepolia", nativeCurrency: { name: "ETH", symbol: "ETH", decimals: 18 }, rpcUrls: { default: { http: [CHAINS[BASE].rpc] } } }, transport: custom(eth) })
         // Simulate first: a cooldown or an own-wallet refusal shows its name and nothing is signed.
         await client(BASE).simulateContract({ account, address: demo.exchange, abi: demoAbi, functionName: kind === "drain" ? "drain" : "rebalance", args: (kind === "drain" ? [account] : []) as any })
