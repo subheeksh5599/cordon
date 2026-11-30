@@ -51,6 +51,7 @@ On Oct 29, 2026, $6.43B was drained from an exchange's hot wallets across 11 cha
 
 - [Live status](#live-status)
 - [The 20-second pitch](#the-20-second-pitch)
+- [Without Reactive, there is no Cordon](#without-reactive-there-is-no-cordon)
 - [What Cordon is NOT](#what-cordon-is-not)
 - [The problem I set out to solve](#the-problem-i-set-out-to-solve)
 - [What I'm building](#what-im-building)
@@ -66,6 +67,19 @@ On Oct 29, 2026, $6.43B was drained from an exchange's hot wallets across 11 cha
 - [Documentation](#documentation)
 - [Build plan](#build-plan)
 - [License](#license)
+
+## Without Reactive, there is no Cordon
+
+Take Reactive Network out and nothing of Cordon is left. Every part of the idea depends on it:
+
+| What Cordon needs | Why only Reactive gives it | What you'd have without it |
+|---|---|---|
+| See a transfer on one chain and act on markets on other chains | A contract on Base can't read Unichain, and a lending market can't see an exchange wallet anywhere. Reactive subscriptions deliver another chain's logs into a contract | Nothing on chain can see the drain. Someone has to run an indexer |
+| Decide on chain, with rules anyone can read | The drain rule, the allowlist and the lines live in `CordonWatcher` on Lasna as public state | The rules live on a company's server, private |
+| Freeze with no key that someone holds | Freezes arrive through each chain's callback proxy, and the gate accepts nothing else | A bot with a private key that can freeze markets, which is the paid company-key model that exists today |
+| Every chain in seconds | One `react()` fans out to every market. Lasna's ~1 s blocks with instant finality make it 2 s at the median | Multisig signers working one network at a time: 2 h 48 min on Oct 29 |
+
+The gates next to the markets only know how to say yes to the watcher. All the watching, deciding and reaching across chains is Reactive's job. Remove it and Cordon is a reserve freeze that nobody calls, which is exactly where the markets were on Oct 29 until people woke up.
 
 ## What Cordon is NOT
 
