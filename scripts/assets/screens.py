@@ -10,18 +10,13 @@ CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 
 def shot(url, w, h, scale):
-    """Capture `url` at a w x h CSS-pixel viewport. Headless Chrome won't make a window narrower than about
-    500 px, so phone widths render inside an iframe of the exact size and the capture is cropped to it."""
+    """Capture `url` at a w x h CSS-pixel viewport once its live data has loaded (capture.mjs drives Chrome over
+    DevTools and waits until no loading text is left)."""
     out = pathlib.Path(tempfile.gettempdir()) / f"shot-{w}x{h}@{scale}.png"
-    target, win_w = url, w
-    if w < 640:
-        wrap = pathlib.Path(tempfile.gettempdir()) / f"wrap-{w}x{h}.html"
-        wrap.write_text(f'<html><body style="margin:0;background:#020b19"><iframe src="{url}" width="{w}" height="{h}" '
-                        f'style="border:0;display:block"></iframe></body></html>')
-        target, win_w = f"file://{wrap}", 800
-    subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars", f"--window-size={win_w},{h}",
-                    f"--force-device-scale-factor={scale}", "--virtual-time-budget=20000", f"--screenshot={out}", target],
-                   check=True, capture_output=True)
+    r = subprocess.run(["node", str(pathlib.Path(__file__).with_name("capture.mjs")), url, str(w), str(h), str(scale), str(out)],
+                       check=True, capture_output=True, text=True)
+    if r.stderr.strip():
+        print(r.stderr.strip())
     im = Image.open(out).convert("RGBA")
     return im.crop((0, 0, round(w * scale), round(h * scale)))
 
