@@ -43,7 +43,7 @@ export default function DrillPage() {
   const wait = Math.ceil((d.readyAt - now) / 1000)
   const anyFrozen = markets.some((m) => m.reserves?.some((r) => r.frozen))
   const blocked = !!d.running || !signer || cooling
-  const reason = d.running ? null : !signer ? "Connect a wallet on Base Sepolia, or start the operator console on this machine." : cooling ? `The demo exchange can move again in ${wait} s.` : null
+  const reason = d.running ? null : d.consoleUp === null && !d.account ? "Looking for the operator console on this machine…" : !signer ? "Connect a wallet on Base Sepolia, or start the operator console on this machine." : cooling ? `The demo exchange can move again in ${wait} s.` : null
 
   return (
     <BaseLayout>
